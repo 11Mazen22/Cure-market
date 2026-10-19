@@ -1,8 +1,8 @@
 # PROJECT MASTER STATUS
 
 **Current overall status:** `NOT READY — BLOCKERS REMAIN`
-**Assessment date:** 2026-10-17; session-2 verification pass 2026-10-18; session-3 identity rebrand + **session-3 continuation** (security prep, containment, staging plan) 2026-10-18; **session 4** (Fanar AI platform — gateway + Auto mode, all 23 models registered) 2026-10-18; **session 5** (master requirements reconciliation + web prescriptions / admin returns / audit / branches + reset manifest) 2026-10-19; **session 6** (credential re-scan; backup artifacts re-verified + backup/verify scripts; reset-script r3 FK fixes + stronger gates; branch-scoped inventory phase 1 prepared; admin orders branch filter shipped; staging fixtures/tests prepared) 2026-10-19; **session 7** (fingerprint-only credential census across all 4 workspaces + read-only git-history queries; forged-token reclassification; repo secrets gate added to `lint`) 2026-10-19 · **Auditor role:** independent re-audit pass (prior claims re-derived, not trusted)
-**Workspace:** `I:\White-template-Implementation-Isolated` (NOT a git repo; changes uncommitted — see `R-01`)
+**Assessment date:** 2026-10-17; session-2 verification pass 2026-10-18; session-3 identity rebrand + **session-3 continuation** (security prep, containment, staging plan) 2026-10-18; **session 4** (Fanar AI platform — gateway + Auto mode, all 23 models registered) 2026-10-18; **session 5** (master requirements reconciliation + web prescriptions / admin returns / audit / branches + reset manifest) 2026-10-19; **session 6** (credential re-scan; backup artifacts re-verified + backup/verify scripts; reset-script r3 FK fixes + stronger gates; branch-scoped inventory phase 1 prepared; admin orders branch filter shipped; staging fixtures/tests prepared) 2026-10-19; **session 7** (fingerprint-only credential census across all 4 workspaces + read-only git-history queries; forged-token reclassification; repo secrets gate added to `lint`) 2026-10-19; **session 8** (verified-snapshot repository replacement executed — fresh private `White-ecommerce-project-clean`, legacy archived; `R-01` closed) 2026-10-19 · **Auditor role:** independent re-audit pass (prior claims re-derived, not trusted)
+**Workspace:** `I:\White-template-Implementation-Isolated` (git repo since session 8 — `main` initial commit `9e02e813…` pushed to the fresh private `White-ecommerce-project-clean`; `R-01` closed)
 **Live DB:** `gntpxffonjvnvadjclpl` (`Motahheda Pharmacy`) — accessed **read-only** throughout
 
 **Session 6 (2026-10-19) headline:** every locally executable workstream closed out with green gates —
@@ -24,6 +24,15 @@ scripts). A new repo-side gate `scripts/check-no-secrets.mjs` is wired into `npm
 **BLOCKED — operator action** (repo history/visibility, legacy-environment contingency, removal in
 the read-only copies, `SESSION_HANDOFF.md` vaulting). Evidence: `SECURITY_CONTAINMENT_STATUS.md` +
 `docs/security-evidence/`.
+
+**Session 8 (2026-10-19) headline:** the operator-approved verified-snapshot repository replacement
+executed: the fresh private `11Mazen22/White-ecommerce-project-clean` holds the single initial commit
+`9e02e813…` of the exact snapshot (1 460 files; tree `0fe139748779bba2a9f4ebdff7beb1b2d880e626`); all
+four gates pass pre-push and on a fresh clone; integrations verified (0 webhooks/deploy keys/
+deployments; Actions disabled pre-push → 0 workflow runs); the legacy repository was renamed
+`White-ecommerce-project-legacy`, archived, collaborator removed (**deletion remains the operator
+step**). `R-01` closed. Evidence: `SESSION_8_EXECUTION_REPORT.md`,
+`SECURITY_CONTAINMENT_STATUS.md` §12.
 
 ---
 
@@ -87,7 +96,7 @@ merchant-reset SQL references a **legacy schema** (24 objects absent live) — i
 reconciled `RESET_DATA_MANIFEST.md` + a **prepared, gated, never-executed** v2 script
 (`merchant_clean_reset_v2_prepared.sql`); reset execution stays blocked behind `B-01`/`B-02`.
 All local gates pass (typecheck, no-console, white-label ×40 surfaces, build, both new suites).
-Blockers `B-01`–`B-05` and `R-01` remain unchanged.
+Blockers `B-01`–`B-05` remain unchanged; `R-01` closed in session 8 (workspace committed + pushed to the fresh clean repository).
 
 ## 2. Verified state snapshot
 
@@ -156,7 +165,7 @@ concurrent-install race was detected and terminated before it could corrupt `nod
 3. `B-03` — `SEC-012`/`SEC-014` **fixes prepared as unapplied forward migrations**; awaiting authorization + `B-01` backup + staging dry-run (`SECURITY_REMEDIATION_PLAN.md` §8)
 4. `B-04` — edge-function repo/remote drift
 5. `B-05` — `track-order` **source review PASS**; deployed-revision check still open (via `B-04`)
-6. `R-01` — workspace changes uncommitted (loss risk)
+6. `R-01` — **CLOSED (session 8, 2026-10-19):** workspace is a git repository; committed + pushed to `White-ecommerce-project-clean` (see session-8 headline).
 
 Session-5 addendum: the original reset seed script is **stale** (legacy schema — see
 `RESET_DATA_MANIFEST.md` §4); superseded by the reconciled manifest + prepared gated v2 script
@@ -204,6 +213,7 @@ Nearest realistic next step: close `B-01` → provision staging → replay journ
 | 28 | `POST_RESET_VALIDATION.md` | new — session 5 |
 | 29 | `ANALYTICS_METRIC_DEFINITIONS.md` | new — session 5 |
 | 30 | `SESSION_5_EXECUTION_REPORT.md` | new — session-5 record |
+| 31 | `SESSION_8_EXECUTION_REPORT.md` | new — session-8 record (repository replacement + pending workstreams) |
 
 ## 7. Safety and authorization ledger (this audit)
 
@@ -228,6 +238,13 @@ page + shared domain module; returns console + workflow rules + tests; audit-log
 overview; reset manifest + prepared v2 script; analytics definitions; six new docs + status updates.
 All live DB access was **SELECT-only** (counts, enums, RPC signatures, advisors) — no DDL/DML, no
 deploys, no key exposure.
+**Session-8 done (operator-approved repository replacement):** legacy repository renamed
+(`White-ecommerce-project-legacy`) + archived + collaborator removed — **no deletion**; fresh private
+`White-ecommerce-project-clean` created and populated with the single initial commit `9e02e813…` of
+the sanitized snapshot (1 460 files; tree `0fe1397…`); gates re-verified pre-push and on a fresh
+clone; Actions disabled pre-push (0 workflow runs); collaborator invite re-sent; mirror + evidence
+archives under `C:\Users\mazen\AppData\Local\WhiteTemplate-Backups\`. No live-system mutation, no
+deploy; no secret values read.
 **Not done (requires authorization or credentials):** any push/merge to production repos; any
 deployment; any live DB migration/grant/policy change; any destructive reset or seed execution;
 `pg_dump` against production (no credentials here); apply of the two prepared migrations; credential

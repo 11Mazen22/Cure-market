@@ -1,6 +1,6 @@
 # Security Containment Status — credential exposure review
 
-**Date:** session-3 baseline 2026-10-18 · session-6 counts-only re-scan 2026-10-19 · **session-7 credential classification census + repository gate 2026-10-19**
+**Date:** session-3 baseline 2026-10-18 · session-6 counts-only re-scan 2026-10-19 · **session-7 credential classification census + repository gate 2026-10-19** · **session-8 repository replacement executed 2026-10-19 (§12)**
 **Workspace:** `I:\White-template-Implementation-Isolated` (the only writable scope this session)
 **Read-only scopes examined:** `I:\White-template`, `I:\White-template-App-Redesign-Isolated`, `I:\White-template-Master-Audit-Isolated` (+ read-only git queries on the original repository)
 **Scope guard:** no production/live changes, no migrations, no deploys, no pushes, no history rewrite, no destructive operations. **No secret value was read, copied, transmitted, or printed** — every scanner records paths, counts, classifications and truncated SHA-256 fingerprints (`fp=` = 12 hex chars) only.
@@ -16,6 +16,7 @@
 | Repository-side secrets gate | **REMEDIATED — VERIFIED (this session)** | `scripts/check-no-secrets.mjs` added, wired into `npm run lint` and `npm run scan:secrets`; this workspace scan exits 0; `--strict` mode provided for legacy-copy verification |
 | Read-only copies (working trees) | **BLOCKED — OPERATOR ACTION** | Strict scans 2026-10-19: `White-template` 13 findings (11 files), `Master-Audit` 13 (11), `App-Redesign` 7 (6); this workspace 0 — exact lists §3 + §9 |
 | Original repository history | **BLOCKED — OPERATOR ACTION** | Token-bearing scripts confirmed committed (pickaxe: 31 commits; 19 HEAD files carry JWT-class fragments); 881 commits across all refs; remote-tracking branches present; anonymous fetch → HTTP 404 (**private or removed — UNVERIFIED**) |
+| Repository replacement (session 8) | **EXECUTED — legacy archived; deletion pending operator** | Fresh private clean repo `11Mazen22/White-ecommerce-project-clean` — 1 commit, tree `0fe1397…`, all gates PASS (§12); legacy renamed `…-legacy`, archived, collaborator removed; old history (incl. the PII archive commit) remains until deletion — operator step |
 | Classification correction (session 7) | **VERIFIED** | The session-3 “3 legacy `authenticated` tokens” are **one** hand-forged test JWT (fingerprint `8127d6a84101`; nil-UUID subject; source comment declares the signature invalid). Not a real user session — §3.1 |
 | Legacy `anon` key for project `vtvuuvzoxxckixlqylro` | **VERIFIED (no live endpoint)** | Project host no longer resolves (DNS NXDOMAIN) while a control host resolves; HTTP transport error for the project host while `supabase.com` and the current project respond |
 | Legacy `anon` key for the unlocatable environment (`iss=supabase`, no `ref`) | **UNRESOLVED (identity)** | Most plausibly an ephemeral local/self-hosted Supabase instance (issuance timestamp 2026-08-29); not locatable from the token itself — §7/§9-C |
@@ -295,3 +296,36 @@ still required. `R-10`/`SEC-019` remain open.
 | Git queries | read-only `git -C I:\White-template …` (rev-list, log, ls-files, grep, pickaxe, check-ignore) |
 | Session-2 redaction record | `docs/IMPLEMENTATION_EXECUTION_REPORT.md` §4.4 |
 | Finding register | `docs/FINAL_INDEPENDENT_AUDIT.md` (`SEC-019`), `docs/REMAINING_BLOCKERS_AND_RISKS.md` (`R-10`) |
+
+---
+
+## 12. Session-8 addendum (2026-10-19) — repository replacement executed
+
+The operator approved the verified-snapshot replacement plan (with eight adjustments) and it was
+executed and verified:
+
+- **Legacy secured first:** `11Mazen22/White-ecommerce-project` was renamed to
+  `White-ecommerce-project-legacy`, the `mazenman890-ui` collaborator was removed, and the repository
+  was **archived** (read-only). No deletion. The original name was deliberately **not reused**, so
+  GitHub's rename redirects keep resolving to the archived legacy repository.
+- **Fresh repository:** `11Mazen22/White-ecommerce-project-clean` created private and populated with a
+  single initial commit — `9e02e813ef189bff2da2b89dae5967886a6dc341`, 1 460 files, tree
+  `0fe139748779bba2a9f4ebdff7beb1b2d880e626` (the exact snapshot anchored by the approval package).
+  All four gates pass on the exact committed content **and again on a fresh clone**:
+  `check-no-secrets` (default + strict) exit 0, `check-white-label` PASS, `check-no-console` exit 0.
+- **Integrations neutralized/verified on the fresh repository:** 0 webhooks · 0 deploy keys ·
+  0 deployments · Actions **disabled before the first push** (the two lockfile-sync workflows remain
+  in the tree but cannot run or auto-commit) · **0 workflow runs observed**. No Railway/Vercel project
+  is linked; the legacy repository's Railway link is inert (archived repositories reject pushes).
+- **Access:** collaborator invitation (write) re-sent to `mazenman890-ui` — acceptance pending.
+- **Snapshots/evidence:** staging index + sealed archive (sha256 `49F74991…`) unchanged; GitHub-state
+  mirror (6 branches + 11 PR refs) preserved at `WhiteTemplate-Backups\github-mirror-20261019\`;
+  approval + verification package at `WhiteTemplate-Backups\github-replacement-20261019\`
+  (details: `SESSION_8_EXECUTION_REPORT.md` §3).
+- **Still open from §9:** **A** — legacy repository **deletion** remains the operator step (the local
+  token still lacks `delete_repo`; the archive keeps the history readable-only meanwhile); **D** — the
+  read-only copies still carry the legacy strings; **E** — `SESSION_HANDOFF.md` vault/rotate. Also
+  carried: the token-like value in `apps/shopper-native/assets/adi-registration.properties`
+  (unreferenced) — confirm it is not a live credential; remove + rotate if it is.
+- **Caution:** do not push from any old local copy (e.g. `I:\White-template`) — its remote redirects
+  to the archived legacy repository (pushes will be rejected, but avoid surprises).

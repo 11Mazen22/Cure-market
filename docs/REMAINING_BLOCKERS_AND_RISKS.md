@@ -5,7 +5,9 @@ containment, migration preparation, staging plan; **session-5 addendum §6** —
 admin modules, reset-script staleness; **session-6 addendum** — reset r3 FK audit + stronger gates,
 branch-scoped inventory phase 1 prepared, backup verification scripts, staging fixtures; **session-7
 addendum** — credential census (fingerprint-only, no values), forged-token reclassification, repo
-secrets gate wired into `lint`, operator checklist refined; no gate
+secrets gate wired into `lint`, operator checklist refined; **session-8 addendum** — repository
+replacement executed (fresh private clean repository live; legacy archived; `R-01` closed; `R-10`
+narrowed — session-8 deltas below); no gate
 upgrades)
 **Overall status implication:** `NOT READY — BLOCKERS REMAIN` (see `PROJECT_MASTER_STATUS.md`)
 
@@ -35,6 +37,18 @@ at-rest risk (3 copies; untracked/gitignored; values not inspected). New repo-si
 `scripts/check-no-secrets.mjs` wired into `lint` (+ `scan:secrets`) — PASS here, `--strict` for legacy
 verification. Revocation still **BLOCKED — operator action**.
 
+**Session-8 deltas (details in `SESSION_8_EXECUTION_REPORT.md` §3; containment addendum
+`SECURITY_CONTAINMENT_STATUS.md` §12):** the operator-approved repository replacement executed — the
+fresh private repository `11Mazen22/White-ecommerce-project-clean` now holds the single initial commit
+`9e02e813…` of the exact verified snapshot (1 460 files; tree `0fe139748779bba2a9f4ebdff7beb1b2d880e626`);
+all four gates pass both pre-push (materialized from the index) and on a fresh clone (`check-no-secrets`
+default + strict exit 0; `check-white-label` PASS; `check-no-console` exit 0); integrations verified
+before and after the push (webhooks/deploy keys/deployments 0; Actions disabled pre-push → 0 workflow
+runs). The legacy repository was renamed `White-ecommerce-project-legacy`, **archived** and
+de-collaborated — no deletion; its PII-era history stays readable there until the operator deletes it.
+Collaborator invite (write) re-sent to `mazenman890-ui` (acceptance pending). `R-01` closed; `R-10`
+narrowed as in its row. No live-system mutation; no deploy.
+
 ---
 
 ## 1. Blockers (prevent a gate upgrade until resolved)
@@ -51,7 +65,7 @@ verification. Revocation still **BLOCKED — operator action**.
 
 | ID | Sev | Risk | Why it matters | Mitigation |
 | :--- | :--- | :--- | :--- | :--- |
-| `R-01` | **HIGH** | Isolated workspace **is not a git repository**; all white-label fixes and the rewritten spec are uncommitted filesystem changes in `I:\White-template-Implementation-Isolated`. Session 3 adds: the original `I:\White-template` **is** a git repo on `main` (823 commits) with a pushed `origin` — the isolated copy has no common history with it (divergence risk if ever merged blindly). | Loss of the audit's fixes; no diff/rollback trail. | Session-3 mitigation: secret-scanned **source archive** to `C:\Users\mazen\AppData\Local\WhiteTemplate-Backups\` at session end + restore instructions (`WORKSPACE_AND_PRESERVATION_PLAN.md` §3). Do **not** push to the original remotes without authorization. |
+| `R-01` | **HIGH** | **CLOSED (session 8, 2026-10-19)** — the isolated workspace is now a git repository (`main`, initial commit `9e02e813…`) pushed to the fresh private `White-ecommerce-project-clean` as the sanitized 1 460-file snapshot (tree `0fe139748779bba2a9f4ebdff7beb1b2d880e626`). Deliberately no common history with the original repository (original: 823 commits on `main`, pushed `origin` — unchanged). | Loss risk resolved; diff/rollback trail = the new repository + the sealed snapshot archive + the session-3 source archive. | Do **not** push from the read-only copies (`I:\White-template` origin redirects to the now-archived legacy repository; pushes are rejected by the archive); never reuse the `White-ecommerce-project` name (rename-redirect preservation). |
 | `R-02` | LOW | **CLOSED (session 3, 2026-10-18)** — native locale JSON rebranded (ar/en + Arabic grammar fixes) and internal identifiers renamed (`curemarket-*`, `WELCOME10`). No legacy merchant copy remains in shipped surfaces. | Not applicable — remaining references are internal-only (audit docs, DB recovery archive, applied-migration comment, gitignored CLI state). | Documented in `WHITE_LABEL_MERCHANT_SETUP.md` §10/§12; no merchant-copy action remains. |
 | `R-03` | LOW | `merchant.config.example.json` sample values (`Acme Care Store`, `#0F766E`) differ from runtime defaults (Cure Market, `#0E7E74`). | Cosmetic confusion for operators. | Documented in `WHITE_LABEL_MERCHANT_SETUP.md` §7 as illustrative-only. |
 | `R-04` | LOW | `colors.accentLight` is not environment-configurable. | Merchants can't tune accent tints per-env. | Convert to env key if a merchant requests it. |
@@ -60,7 +74,7 @@ verification. Revocation still **BLOCKED — operator action**.
 | `R-07` | MEDIUM | Automated tests cover stores/services/white-label but **not catalog fetch, checkout, payments, or RLS paths**. | Journeys graded NOT RUN rely on static evidence only. | Add integration tests against a staging DB once B-02 resolves. |
 | `R-08` | INFO | Notifications worker (`notification-worker`) exists locally but is not deployed (part of B-04). | In-app notifications observed (924 rows) — push delivery path unverified. | Fold into B-04 reconciliation. |
 | `R-09` | LOW | Prior reports contained inaccurate sub-claims (non-existent `format.test.ts`; wrong WL env table; "Argon Commerce" identity). | Trust in historical docs. | This audit's `FINAL_INDEPENDENT_AUDIT.md` §1/§3 records corrections; dated docs cross-referenced. |
-| `R-10` | **MEDIUM** | API debug scripts (`apps/api/test_*.js`) previously carried a bearer JWT + user PII; redacted in this workspace (`SEC-019`). **Session-7 census (fingerprint-only):** read-only copies still carry 11 / 11 / 6 token-bearing script files (original / master-audit / app-redesign) with four distinct JWT-class strings — current-project `anon` (public, RLS-protected); `anon` of an unlocatable environment; `anon` of a project whose domain no longer resolves (presumed deleted); and **one forged `authenticated` test JWT** (nil-UUID subject; invalid-signature comment in source — replaces the “3 authenticated tokens” reading). No `service_role`/`sb_secret_*` values anywhere. The original repo is pushed (881 commits; `origin/main` + feature branches); anonymous fetch 404 → **private or removed (UNVERIFIED)**. | If any clone/fork exists, legacy strings + PII-era content are recoverable from history; all four strings are public-by-design or non-usable, so live-access impact is low; repository visibility remains the controlling factor. | Operator checklist: `SECURITY_CONTAINMENT_STATUS.md` §9 (repo visibility/history decision → deleted-project confirmation → environment contingency → file-by-file removal via `docs/security-evidence/sec7-remediation-map.txt` → `SESSION_HANDOFF.md` vault/rotate → re-scan). Repo gate `scripts/check-no-secrets.mjs` (+`--strict`) is the verification tool. **BLOCKED — OPERATOR ACTION.** |
+| `R-10` | **MEDIUM** | API debug scripts (`apps/api/test_*.js`) previously carried a bearer JWT + user PII; redacted in this workspace (`SEC-019`). **Session-7 census (fingerprint-only):** read-only copies still carry 11 / 11 / 6 token-bearing script files (original / master-audit / app-redesign) with four distinct JWT-class strings — current-project `anon` (public, RLS-protected); `anon` of an unlocatable environment; `anon` of a project whose domain no longer resolves (presumed deleted); and **one forged `authenticated` test JWT** (nil-UUID subject; invalid-signature comment in source — replaces the “3 authenticated tokens” reading). No `service_role`/`sb_secret_*` values anywhere. The original repo is pushed (881 commits; `origin/main` + feature branches); anonymous fetch 404 → **private or removed (UNVERIFIED)**. | If any clone/fork exists, legacy strings + PII-era content are recoverable from history; all four strings are public-by-design or non-usable, so live-access impact is low; repository visibility remains the controlling factor. | Operator checklist: `SECURITY_CONTAINMENT_STATUS.md` §9 (repo visibility/history decision → deleted-project confirmation → environment contingency → file-by-file removal via `docs/security-evidence/sec7-remediation-map.txt` → `SESSION_HANDOFF.md` vault/rotate → re-scan). Repo gate `scripts/check-no-secrets.mjs` (+`--strict`) is the verification tool. **Session-8 execution:** legacy repository renamed + archived + de-collaborated; fresh private clean repository live + verified (`SESSION_8_EXECUTION_REPORT.md` §3). Remaining operator steps: legacy **deletion** (sole live copy of the PII-era history), §9-D read-only-copy string removal, §9-E `SESSION_HANDOFF.md` vault/rotate. **PARTIALLY CONTAINED — OPERATOR ACTION REMAINS.** |
 | `R-11` | MEDIUM | `apps/shopper-native/google-services.json` is now a **neutral placeholder** (old Firebase project values and API key removed in session 3). Native push/Firebase features require the merchant to generate their own config. | Android builds/push notifications fail until the merchant supplies a real Firebase config — expected for a template, but must be documented. | Procedure in `WHITE_LABEL_MERCHANT_SETUP.md` §5; placeholder marked with `REPLACE_WITH_…` tokens. |
 | `R-12` | LOW | Old-brand business artifacts (SOP docx, 2 presentations, 5 WhatsApp images, Gemini png) + a legacy PII archive remain inside `docs\` / `supabase\recovery_baseline\`. | Brand hygiene + PII at rest. | Quarantine proposal prepared (move, not delete): `WORKSPACE_AND_PRESERVATION_PLAN.md` §4 — awaiting user approval. |
 | `R-13` | MEDIUM | **Local migration history is not replay-safe from zero** — applied migration `20261017201000` issues bare `ALTER POLICY` for policies that exist only in the live DB (remote-only drift). A fresh `db reset`/`db push` from scratch will fail mid-history. | Staging/restore procedures must seed from a dump (done in `STAGING_ENVIRONMENT_PLAN.md` §2); long-term reproducibility requires a baseline-repair workstream (use `supabase/recovery_baseline/02/03_*.sql` as pre-seed or guard the ALTERs). | Track in `DATABASE_MIGRATION_RECONCILIATION.md`; decision needed before any "replay from scratch" effort. |
@@ -96,9 +110,10 @@ verification. Revocation still **BLOCKED — operator action**.
    `UJ-01…UJ-17` (`B-02`).
 3. **Product owner:** approve the exact statement in `SECURITY_REMEDIATION_PLAN.md` §8 to apply the two
    prepared migrations (`B-03`) after staging verification.
-4. **Operator (security):** work `SECURITY_CONTAINMENT_STATUS.md` §9 — GitHub repo decision + legacy
-   environment contingency + string removal in the read-only copies
-   (`docs/security-evidence/sec7-remediation-map.txt`) + `SESSION_HANDOFF.md` vaulting (`R-10`).
+4. **Operator (security):** continue `SECURITY_CONTAINMENT_STATUS.md` §9 — *(session 8 executed the
+   repository side: fresh private clean repository live, legacy archived + de-collaborated; remaining:
+   legacy deletion, §9-C environment contingency, §9-D string removal via
+   `docs/security-evidence/sec7-remediation-map.txt`, §9-E `SESSION_HANDOFF.md` vaulting)* (`R-10`).
 5. **Engineering:** reconcile edge-function drift (`B-04`) and close the deployed-revision check for
    `track-order` (`B-05`).
 6. **User:** approve quarantine moves (`R-12`) and `tmp-npm-cache` cleanup (`R-14`); then re-run the
