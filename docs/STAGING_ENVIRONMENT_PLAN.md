@@ -1,6 +1,6 @@
 # Staging Environment Plan
 
-**Date:** 2026-10-18 (session 3 continuation program) · **session-6 update 2026-10-19** (still no staging project found; synthetic fixtures + branch test prepared) · **session-8 update 2026-10-19** (re-verified: no staging project/branch; Docker/deno/psql still absent; `commit_inventory` capture migration prepared) · **session-10 update 2026-10-19** (re-verified via management API: still no staging project/branch — one `main` branch, `MIGRATIONS_FAILED`; session-10 automation prepared: `scripts/staging/staging-smoke.mjs`, `scripts/journeys/run-journeys.mjs`, `scripts/backup/capture-parity-baseline.ps1` — syntax-checked and fail-closed, none executed)
+**Date:** 2026-10-18 (session 3 continuation program) · **session-6 update 2026-10-19** (still no staging project found; synthetic fixtures + branch test prepared) · **session-8 update 2026-10-19** (re-verified: no staging project/branch; Docker/deno/psql still absent; `commit_inventory` capture migration prepared) · **session-10 update 2026-10-19** (re-verified via management API: still no staging project/branch — one `main` branch, `MIGRATIONS_FAILED`; session-10 automation prepared: `scripts/staging/staging-smoke.mjs`, `scripts/journeys/run-journeys.mjs`, `scripts/backup/capture-parity-baseline.ps1` — syntax-checked and fail-closed, none executed) · **session-11 update 2026-10-19** (a second account project `supabase-red-garden` (`qvfywwpoktmbjsunqizr`, Vercel-integration org, created 2026-10-08) was discovered but remains unclassified — **not** staging; `scripts/staging/bootstrap-staging.ps1` guarded one-command bring-up prepared (production + unclassified-project denies, `-DryRun` — all verified); `supabase functions deploy --use-api` verified Docker-free; journey harness upgraded: fixture-backed positive paths (UJ-09/11/15) + `--selftest` 17/17 OK)
 **Purpose:** a safe, isolated environment where the `SEC-012`/`SEC-014` migrations, edge-function
 verification, and the 17 user journeys can be executed and verified **before** anything touches the
 live project `gntpxffonjvnvadjclpl`.
@@ -16,15 +16,16 @@ anonymization.
 | --- | --- | --- |
 | Supabase CLI | **PASS** | v2.121.0 installed and on PATH. |
 | Node.js + npm | **PASS** | used for app builds/tests. |
-| Docker (for local stack / `db dump` jobs) | **FAIL** | not installed (`docker` not found). |
+| Docker (for local stack / `db dump` jobs) | **FAIL** | not installed (`docker` not found); **session 11: proven to block `supabase db dump` end-to-end (`DockerRunError`)** — the dump paths are native client tools + DB password, or Docker Desktop. |
 | `deno` (edge-function static execution/tests) | **FAIL** | not installed. |
 | `psql` / `pg_dump` client tools | **FAIL** | not installed; CLI can substitute for most flows. |
 | Live DB credentials in this shell | **BLOCKED (by policy)** | env vars (`SUPABASE_DB_PASSWORD`, `DATABASE_URL`, `PGPASSWORD`) intentionally unset; operator holds them. |
 | `B-01` verified backup | **BLOCKED** | see `SAFE_BACKUP_AND_RESTORE_RUNBOOK.md` — required *before* staging is seeded from live. |
-| Staging project exists | **NOT FOUND (re-verified session 8, 2026-10-19)** | No local link (`supabase/.temp/project-ref` absent), no `project_id` in `supabase/config.toml`, no staging env files; management-API branch list: only the default branch (`MIGRATIONS_FAILED`), no dev branch. Owner approval required before provisioning (possible paid resource). |
-| Synthetic fixtures + branch test | **PREPARED (session 6)** | `supabase/seed/staging_fixtures.sql` (env-guarded, idempotent, synthetic-only) and `supabase/tests/branch_scoped_inventory_staging.sql` (rolls back). **NOT RUN.** |
-| Smoke + journey automation | **PREPARED (session 10)** | `scripts/staging/staging-smoke.mjs` (read-only SEC-012/SEC-014 acceptance probe) and `scripts/journeys/run-journeys.mjs` (API-level UJ-01…UJ-16 executor; write journeys behind `--mutations`). Both refuse the production ref. **NOT RUN** (no staging). |
+| Staging project exists | **NOT FOUND (re-verified session 11, 2026-10-19)** | No local link, no `project_id` in `supabase/config.toml`, no staging env files; production branch list: only the default branch (`MIGRATIONS_FAILED`). **Session 11:** a second account project was found — `qvfywwpoktmbjsunqizr` ("supabase-red-garden", Vercel-integration org, created 2026-10-08, no branches) — purpose unknown; **not** authorized staging; operator decision required. Owner approval also required before provisioning any new project (possible paid resource). |
+| Synthetic fixtures + branch test | **PREPARED (session 6; extended session 11)** | `supabase/seed/staging_fixtures.sql` (env-guarded, idempotent, synthetic-only; session-11 §5–§8 add price backfill, the `STAGING10` coupon, zone note, and gated delivered-order/assignment fixtures that print the UJ-09/UJ-15 ids) and `supabase/tests/branch_scoped_inventory_staging.sql` (rolls back). **NOT RUN.** |
+| Smoke + journey automation | **PREPARED (sessions 10–11)** | `scripts/staging/staging-smoke.mjs` (read-only SEC-012/SEC-014 acceptance probe; `--dry-run` verified) and `scripts/journeys/run-journeys.mjs` (API-level UJ-01…UJ-16 executor; write journeys behind `--mutations`; fixture-backed positive paths for UJ-09/11/15; `--selftest` 17/17 OK). Both refuse the production ref. **NOT RUN** against any staging (none exists). |
 | Dump-time parity capture | **PREPARED (session 10)** | `scripts/backup/capture-parity-baseline.ps1` (psql; counts-only baseline at dump time) pairs with `verify-restore-parity.ps1`. Fail-closed without client tools (verified exit 2). |
+| Staging bootstrap | **PREPARED (session 11)** | `scripts/staging/bootstrap-staging.ps1` — operator-run bring-up after the dump-seed: link → `db push --linked --skip-vault` (on a seeded staging this lands only the unapplied delta) → optional `functions deploy --use-api` (Docker-free). Hard-denies production; denies the unclassified ambient project unless `-ApproveAmbientProject`; `-DryRun` plan verified; preserves/restores the workstation CLI link state. **NOT RUN.** |
 
 Two viable paths; both end with the same test suite executing. Session-6 additions:
 
@@ -63,6 +64,12 @@ test like production. Costs one small Supabase project (free tier is fine; delet
    (`scripts/backup/capture-parity-baseline.ps1 -PsqlHost <host>`) and diff the staging restore with
    `scripts/backup/verify-restore-parity.ps1 -BaselinePath <captured.json>` — the automate-ready
    B-01 parity rehearsal.
+   **Session-11 tip:** the rehearsal is now end-to-end scripted — `new-verified-backup.ps1` →
+   `capture-parity-baseline.ps1` → `restore-rehearsal.ps1` (scratch-DB create + `pg_restore` + parity
+   + evidence JSON; refuses the production host and existing DB names — guards verified). The CLI
+   dump path itself **requires Docker/Podman** (`DockerRunError`), so use native client tools + DB
+   password or install Docker Desktop. For the post-seed bring-up, `bootstrap-staging.ps1` automates
+   link → `db push --skip-vault` → optional `functions deploy --use-api`.
 4. **Important — do NOT replay migrations from scratch first:** the local history is **not
    replay-safe from zero** because the applied `20261017201000_…hardening.sql` issues bare
    `ALTER POLICY` statements for policies that exist only in the live DB (remote-only drift; tracked
@@ -70,7 +77,8 @@ test like production. Costs one small Supabase project (free tier is fine; delet
    `supabase db push` then applies **only** the new unapplied migrations
    (`20261018120000`, `20261018120100`, plus — once `R-16` is approved for staging — the branch
    phase-1 `20261019120000`; `20261019130000` captures `commit_inventory` and is a no-op against any
-   project that already has it) — exactly the delta we need to test.
+   project that already has it; `20261019140000` repairs the live `get_return_eligibility` body drift
+   — `B-06`) — exactly the delta we need to test.
    *(A separate future workstream — "fresh replay validity" — should make the history replayable from
    zero using `supabase/recovery_baseline/02/03_*.sql` as a pre-seed; out of scope here.)*
 5. **Apply the delta:** `supabase db push` (or SQL editor with the two files in order).

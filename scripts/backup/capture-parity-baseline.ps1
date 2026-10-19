@@ -24,10 +24,16 @@ param(
     [int]$Port = 5432,
     [string]$User = "postgres",
     [string]$Database = "postgres",
-    [string]$OutFile = (Join-Path $PSScriptRoot "restore-parity-baseline-captured.json")
+    [string]$OutFile = ""
 )
 
 $ErrorActionPreference = "Stop"
+
+# $PSScriptRoot is EMPTY while parameter defaults are evaluated under
+# `powershell -File` (Windows PowerShell 5.1), so the default path is resolved
+# here, in the body, instead.
+$ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+if (-not $OutFile) { $OutFile = Join-Path $ScriptDir "restore-parity-baseline-captured.json" }
 
 if (-not (Get-Command psql -ErrorAction SilentlyContinue)) {
     Write-Host "FAIL: psql not found on PATH (install PostgreSQL client tools 15+; B-01 pg_dump needs them anyway)."

@@ -134,3 +134,18 @@ has **no definition anywhere in the repo** (no repo callers found); `apply_coupo
 `commit_checkout_order` **is** recovered in `20261017200000` (its internals call `commit_inventory`).
 The authoritative apply path stays root `supabase/migrations/`; the native-side folder is a stale
 subset and must not be replayed.
+
+## 7. Session-11 addendum — live function-body drift found (`B-06`) (2026-10-19)
+
+Read-only probing of the live project found the deployed `public.get_return_eligibility(uuid)`
+executing a **pre-fix body** that references `orders.delivered_at` (a column that does not exist) →
+every call fails `42703: column "delivered_at" does not exist` (PL/pgSQL function line 13), and
+`request_return` (whose live body IS the corrected revision) calls it internally, so return
+submission is broken live. Migration history records `20261011010000_…` as applied and the local file
+body is the corrected revision — the deployed definition plainly does not match the applied-version
+file (deployed definition drifted from / was never replaced by the migration). Repair is prepared,
+**unapplied**: `supabase/migrations/20261019140000_repair_return_eligibility_body_drift.sql`
+(idempotent `CREATE OR REPLACE` of the corrected body + ACL re-assertion + a post-apply verification
+query). Tracked as blocker `B-06` in `REMAINING_BLOCKERS_AND_RISKS.md`. The count of prepared-but-
+unapplied migrations is therefore **five**: `20261018120000`, `20261018120100`, `20261019120000`,
+`20261019130000`, `20261019140000`.

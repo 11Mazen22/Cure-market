@@ -3,7 +3,7 @@
 # Creates a verified pg_dump (-Fc) backup with a machine-readable README:
 # SHA-256, size, tool version, and pg_restore TOC sanity check.
 #
-# STATUS: PREPARED — NOT YET EXECUTED ANYWHERE (this workstation has no
+# STATUS: PREPARED - NOT YET EXECUTED ANYWHERE (this workstation has no
 # pg_dump/pg_restore on PATH). Written for the operator who holds credentials.
 # Never writes the password to disk; prompts as a SecureString and clears it.
 #
@@ -56,7 +56,7 @@ $size = (Get-Item $dumpPath).Length
 if ($size -le 0) { throw "Dump file is empty: $dumpPath" }
 
 $tocLines = (& pg_restore -l $dumpPath | Measure-Object -Line).Lines
-if ($tocLines -lt 100) { throw "pg_restore -l returned only $tocLines entries — dump looks wrong." }
+if ($tocLines -lt 100) { throw "pg_restore -l returned only $tocLines entries - dump looks wrong." }
 $toolVersion = (& pg_dump --version)
 
 $readme = @"
@@ -69,7 +69,7 @@ pg_restore TOC entries: $tocLines
 
 NEXT STEPS (per docs/SAFE_BACKUP_AND_RESTORE_RUNBOOK.md):
 1. pg_restore this dump into an isolated scratch instance (restore rehearsal).
-2. Verify row counts + policies + functions parity (§4.3).
+2. Verify row counts + policies + functions parity (?4.3).
 3. Only after that: record this SHA-256 in wt.confirm_recovery_sha256 when
    executing the gated reset script.
 "@

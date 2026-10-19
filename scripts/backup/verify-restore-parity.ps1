@@ -19,11 +19,18 @@ param(
     [int]$Port = 5432,
     [string]$User = "postgres",
     [string]$Database = "postgres",
-    [string]$BaselinePath = (Join-Path $PSScriptRoot "restore-parity-baseline.json"),
-    [switch]$AllowDrift
+    [string]$BaselinePath = "",
+    [switch]$AllowDrift,
+    [switch]$UseEnvironmentPassword
 )
 
 $ErrorActionPreference = "Stop"
+
+# $PSScriptRoot is EMPTY while parameter defaults are evaluated under
+# `powershell -File` (Windows PowerShell 5.1), so the default path is resolved
+# here, in the body, instead.
+$ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+if (-not $BaselinePath) { $BaselinePath = Join-Path $ScriptDir "restore-parity-baseline.json" }
 
 if (-not (Get-Command psql -ErrorAction SilentlyContinue)) {
     Write-Host "FAIL: psql not found on PATH (install PostgreSQL client tools 15+)."
@@ -41,9 +48,19 @@ function Invoke-ScalarQuery([string]$Sql) {
     return @($rows)
 }
 
-$secure = Read-Host -Prompt "Password for $User@$PsqlHost" -AsSecureString
-$env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
-    [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+if ($UseEnvironmentPassword) {
+    # Used by restore-rehearsal.ps1: the caller already prompted once and owns
+    # cleanup of $env:PGPASSWORD. Fail-closed if it is missing.
+    if (-not $env:PGPASSWORD) {
+        Write-Host "FAIL: -UseEnvironmentPassword was set but PGPASSWORD is empty in this session."
+        exit 2
+    }
+    Write-Host "Using PGPASSWORD from the current session (no prompt)."
+} else {
+    $secure = Read-Host -Prompt "Password for $User@$PsqlHost" -AsSecureString
+    $env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
+        [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+}
 
 $mismatches = @()
 $checked = 0
@@ -101,8 +118,10 @@ union all select 'migrations', count(*)::text from supabase_migrations.schema_mi
     Write-Host ("INFO: restored database size = {0} bytes (baseline {1} bytes; informational only)." -f $size, $baseline.database_size_bytes)
 }
 finally {
-    Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
-    $env:PGPASSWORD = $null
+    if (-not $UseEnvironmentPassword) {
+        Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+        $env:PGPASSWORD = $null
+    }
 }
 
 Write-Host ("Checked {0} parity items against baseline '{1}'." -f $checked, (Split-Path $BaselinePath -Leaf))

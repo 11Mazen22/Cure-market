@@ -18,6 +18,16 @@ operator can produce the missing dump with the prepared `scripts/backup/new-veri
 counts-only baseline at dump time (same JSON shape; runs psql over the operator's connection), so the
 rehearsal can be diffed against a baseline captured immediately around the `pg_dump` instead of the
 fixed session-9 snapshot; the stub run without client tools fails closed (exit 2, verified).
+**Session-11 addition (2026-10-19):** the CLI dump path was probed end-to-end and fails at the
+container-runtime layer (`supabase db dump --project-ref` exits 1 in ~4 s with `DockerRunError: docker:
+command not found (podman also not found)` — the CLI executes pg_dump in a container). The rehearsable
+chain is now complete: dump (`new-verified-backup.ps1`, operator credentials) → dump-time parity
+baseline (`capture-parity-baseline.ps1`) → `scripts/backup/restore-rehearsal.ps1` (scratch-DB create
+with existing-DB refuse, `pg_restore`, parity diff, evidence JSON; production-host deny verified
+exit 2, missing-tools fail-closed verified exit 2). Two latent script bugs were fixed: `$PSScriptRoot`
+is empty in `param()` defaults under `powershell -File` (affected `verify-restore-parity.ps1` +
+`capture-parity-baseline.ps1`; defaults now resolve in the body) and a PS 5.1 em-dash parse break in
+`new-verified-backup.ps1`.
 
 ---
 

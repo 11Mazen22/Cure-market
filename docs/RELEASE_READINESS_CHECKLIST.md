@@ -9,6 +9,13 @@
 > `COMMERCIAL_RELEASE_GATE.md`. Scores below were re-graded in the 2026-10-17 independent audit:
 > only evidence re-produced this session counts as "verified".
 >
+> **Revision note (2026-10-19, session 11):** no score/gate changes. CLI dump path proven
+> Docker-blocked (`DockerRunError` — container runtime required); `restore-rehearsal.ps1` and
+> `bootstrap-staging.ps1` prepared (guards verified fail-closed); Docker-free `functions deploy
+> --use-api` verified; **new live defect `B-06`** (returns pipeline running a pre-fix body; repair
+> migration `20261019140000` prepared, unapplied); `R-10`: legacy-repo secret scanning found disabled;
+> journeys still **0/17** (no staging exists) → overall status unchanged.
+>
 > **Revision note (2026-10-19, session 10):** no score/gate changes. Session-9 work recovered and
 > committed (`11207d7`); `B-05` suite 10→14; reset r5 fail-closed cron dependency guard; drift evidence
 > re-hashed 16/16; security re-scan clean (working tree + git history + built assets); B-01 dump-time

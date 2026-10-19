@@ -395,3 +395,25 @@ Value-free status update; no secret values were read or recorded. Full battery:
   `gh` still lacks `delete_repo`.
 
 Containment status unchanged: no re-openings, no new findings.
+
+---
+
+## 15. Session-11 addendum (2026-10-19)
+
+Value-free status update; no secret values were read or recorded (one hygiene note below). Full
+battery: `SESSION_11_EXECUTION_REPORT.md`.
+
+- **Legacy repo secret scanning is DISABLED.** Read-only API check: secret scanning is not enabled
+  for `White-ecommerce-project-legacy` (archived). Pre-deletion scanning of that history is therefore
+  impossible with current capabilities — the containment decision (delete or consciously accept) is
+  unchanged and remains operator-only; `gh` still lacks `delete_repo`.
+- **Clean repo re-confirmed:** private, not archived, admin permission, sole collaborator `11Mazen22`;
+  the pending write invitation to `mazenman890-ui` is still open.
+- **Hygiene note (transparency, not a finding):** during session-11 `supabase db dump` probing, the
+  CLI printed its generated bootstrap script — which includes the CLI-managed **temporary login-role
+  credential** — to this session's local console output once. That credential is auto-rotated by the
+  CLI on every invocation (several further invocations followed), was never written to any file,
+  never committed, and raises no scanner hit; it is recorded here purely for audit transparency.
+- **Return-pipeline drift (`B-06`) is NOT a security finding:** the defect is availability
+  (`get_return_eligibility` errors live); ACLs are correct (anon denied, authenticated allowed) and
+  no data exposure was observed. Tracked in `REMAINING_BLOCKERS_AND_RISKS.md`.

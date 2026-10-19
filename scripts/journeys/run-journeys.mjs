@@ -21,8 +21,13 @@
  *   STAGING_CUSTOMER_EMAIL, STAGING_CUSTOMER_PASSWORD (UJ-04/06/09/10/11/12)
  *   STAGING_STAFF_EMAIL,    STAGING_STAFF_PASSWORD    (UJ-14/16)
  *   STAGING_DRIVER_EMAIL,   STAGING_DRIVER_PASSWORD   (UJ-15)
+ *   STAGING_FIXTURE_ORDER_ID                          (UJ-09 positive path —
+ *     the "UJ-09 fixture order id" printed by supabase/seed/staging_fixtures.sql)
+ *   STAGING_FIXTURE_ASSIGNMENT_ID                     (UJ-15 positive path —
+ *     the "UJ-15 fixture assignment id" printed by staging_fixtures.sql)
  *
  * USAGE:
+ *   node scripts/journeys/run-journeys.mjs --selftest   # harness sanity, no network
  *   node scripts/journeys/run-journeys.mjs --list
  *   node scripts/journeys/run-journeys.mjs                 # read-only probes
  *   node scripts/journeys/run-journeys.mjs --only UJ-01,UJ-13
@@ -32,6 +37,8 @@
  * EXIT: 0 = no FAIL; 1 = at least one FAIL; 2 = config error.
  *
  * STATUS: PREPARED — NOT YET EXECUTED (no staging environment exists; B-02 open).
+ *   Session-11 upgrades: fixture-backed positive paths for UJ-09/11/15, price-aware
+ *   UJ-01/06, zone-aware 422 handling for UJ-06, and a network-free --selftest.
  */
 
 const PROD_REF = 'gntpxffonjvnvadjclpl';
@@ -44,6 +51,7 @@ const anon = process.env.STAGING_ANON_KEY ?? '';
 const mutations = flag('--mutations');
 const only = (opt('--only') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const jsonOut = flag('--json');
+const wantSelftest = flag('--selftest');
 
 const creds = {
   customer: { email: process.env.STAGING_CUSTOMER_EMAIL ?? '', password: process.env.STAGING_CUSTOMER_PASSWORD ?? '' },
@@ -77,10 +85,11 @@ if (flag('--list') || args.length === 0 && (!url || !anon)) {
   if (flag('--list')) process.exit(0);
 }
 
-if (!url || !anon) {
+if ((!url || !anon) && !wantSelftest) {
   console.error('CONFIG ERROR: STAGING_SUPABASE_URL and STAGING_ANON_KEY are required.');
   console.error('No staging environment exists yet (B-02 open) — these variables must point at an');
-  console.error('isolated staging project, never at production. Use --list to see the journeys.');
+  console.error('isolated staging project, never at production. Use --list to see the journeys,');
+  console.error('or --selftest to validate the harness offline.');
   process.exit(2);
 }
 if (url.includes(PROD_REF)) {
@@ -90,6 +99,7 @@ if (url.includes(PROD_REF)) {
 
 const baseHeaders = { apikey: anon, 'Content-Type': 'application/json' };
 let productId = null;
+let productPrice = 0;
 const tokenCache = {};
 
 async function http(method, path, { token, body } = {}) {
@@ -123,12 +133,22 @@ const denied = (status) => status === 401 || status === 403;
 
 const check = (checks, name, status, detail) => checks.push({ name, status, detail });
 
+/** Reads the `sub` claim from a session token for fixture inserts (client-side, no verification). */
+function jwtSub(token) {
+  try {
+    const payload = token.split('.')[1];
+    const json = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return typeof json?.sub === 'string' ? json.sub : null;
+  } catch { return null; }
+}
+
 const RUNNERS = {
   'UJ-01': async () => {
     const checks = [];
     const r = await http('POST', '/rest/v1/rpc/get_catalog_light', { body: {} });
     if (r.status === 200 && Array.isArray(r.json)) {
       productId = r.json[0]?.id ?? r.json[0]?.product_id ?? null;
+      productPrice = Number(r.json[0]?.price ?? 0) || 0;
       check(checks, 'anon-catalog-rpc', r.json.length > 0 ? 'PASS' : 'FAIL',
         r.json.length > 0 ? `HTTP 200, ${r.json.length} item(s)` : 'HTTP 200 but catalog is EMPTY — seed staging fixtures first');
     } else {
@@ -152,7 +172,7 @@ const RUNNERS = {
     if (!productId) { check(checks, 'validate-inventory', 'BLOCKED', 'no product id available (run UJ-01 first or seed catalog)'); return checks; }
     const r = await http('POST', '/rest/v1/rpc/validate_inventory', { body: { p_product_id: productId, p_requested: 9999999 } });
     if (r.status === 200) {
-      const claimsAvailable = r.json === true || r.json?.available === true;
+      const claimsAvailable = r.json === true || r.json?.available === true || r.json?.ok === true && r.json?.available === true;
       check(checks, 'validate-inventory', claimsAvailable ? 'FAIL' : 'PASS',
         claimsAvailable ? 'reports 9,999,999 units available — inventory guard broken' : 'correctly rejects impossible quantity');
     } else check(checks, 'validate-inventory', 'FAIL', `HTTP ${r.status}: ${r.text.slice(0, 120)}`);
@@ -183,11 +203,13 @@ const RUNNERS = {
         customer: { fullName: 'Staging Harness', phone: '+201000000000' },
         address: { formatted: 'Staging Harness, Cairo', city: 'Cairo', streetLine: 'Staging Harness St', lat: 30.01, lng: 31.01 },
         payment: { method: 'cod', label: 'Cash on delivery' },
-        expectedPricing: { subtotal: 0, discount: 0, tax: 0, shipping: 0, total: 0 },
-        cartLines: [{ productId, quantity: 1, unitPrice: 0, name: 'staging-harness-line' }],
+        expectedPricing: { subtotal: productPrice, discount: 0, tax: 0, shipping: 0, total: productPrice },
+        cartLines: [{ productId, quantity: 1, unitPrice: productPrice, name: 'staging-harness-line' }],
       },
     });
     if (r.status === 200 || r.status === 201) check(checks, 'create-order', 'PASS', `HTTP ${r.status} (synthetic order created — clean up per runbook)`);
+    else if (r.status === 422) check(checks, 'create-order', 'BLOCKED',
+      `HTTP 422 (${r.json?.error ?? 'zone/address resolution'}) — staging needs branch/zone coverage for the synthetic coordinates`);
     else check(checks, 'create-order', 'FAIL', `HTTP ${r.status}: ${r.text.slice(0, 140)}`);
     return checks;
   },
@@ -207,10 +229,48 @@ const RUNNERS = {
     const checks = [];
     const anonInsert = await http('POST', '/rest/v1/return_requests', { body: { order_id: '00000000-0000-4000-8000-000000000000' } });
     check(checks, 'anon-return-denied', denied(anonInsert.status) ? 'PASS' : 'FAIL', `HTTP ${anonInsert.status} (anon must not insert)`);
+
+    const anonElig = await http('POST', '/rest/v1/rpc/get_return_eligibility', { body: { p_order_id: '00000000-0000-4000-8000-000000000000' } });
+    check(checks, 'anon-eligibility-denied', denied(anonElig.status) ? 'PASS' : (anonElig.status === 404 ? 'BLOCKED' : 'FAIL'), `HTTP ${anonElig.status} (anon must be denied)`);
+
     const token = await getToken('customer');
-    if (token === null) check(checks, 'customer-return-flow', 'BLOCKED', 'set STAGING_CUSTOMER_EMAIL/PASSWORD (+ --mutations) for the positive flow');
-    else if (!mutations) check(checks, 'customer-return-flow', 'BLOCKED', 'write journey — rerun with --mutations on confirmed staging');
-    else check(checks, 'customer-return-flow', 'BLOCKED', 'positive return flow needs a delivered order — follow runbook UJ-09 steps');
+    if (token === null) { check(checks, 'customer-return-flow', 'BLOCKED', 'set STAGING_CUSTOMER_EMAIL/PASSWORD'); return checks; }
+    if (token === false) { check(checks, 'customer-return-flow', 'FAIL', 'customer sign-in rejected'); return checks; }
+
+    const fixtureOrder = process.env.STAGING_FIXTURE_ORDER_ID ?? '';
+    if (!fixtureOrder) {
+      check(checks, 'customer-return-flow', 'BLOCKED', 'set STAGING_FIXTURE_ORDER_ID (printed by supabase/seed/staging_fixtures.sql)');
+      return checks;
+    }
+
+    const elig = await http('POST', '/rest/v1/rpc/get_return_eligibility', { token, body: { p_order_id: fixtureOrder } });
+    if (elig.status !== 200) {
+      check(checks, 'customer-return-eligibility', 'FAIL', `HTTP ${elig.status}: ${elig.text.slice(0, 140)}`);
+      return checks;
+    }
+    const items = Array.isArray(elig.json?.items) ? elig.json.items : [];
+    if (elig.json?.eligible === true) {
+      check(checks, 'customer-return-eligibility', 'PASS', `eligible — ${items.length} line(s) in the fixture order`);
+    } else {
+      check(checks, 'customer-return-eligibility', 'FAIL', `not eligible: ${elig.json?.reason ?? 'unknown'} (check fixture order state)`);
+      return checks;
+    }
+
+    if (!mutations) { check(checks, 'customer-return-submit', 'BLOCKED', 'write journey — rerun with --mutations on confirmed staging'); return checks; }
+    const target = items.find((i) => i.eligible === true && Number(i.available_quantity) >= 1);
+    if (!target) { check(checks, 'customer-return-submit', 'BLOCKED', 'no eligible line in the eligibility response'); return checks; }
+    const r = await http('POST', '/rest/v1/rpc/request_return', {
+      token,
+      body: {
+        p_order_id: fixtureOrder,
+        p_reason: 'staging-harness return',
+        p_resolution_type: 'PHYSICAL_RETURN',
+        p_idempotency_key: `staging-harness-return-${Date.now()}`,
+        p_items: [{ order_item_id: String(target.order_item_id), quantity: String(Math.floor(Number(target.available_quantity))) }],
+      },
+    });
+    check(checks, 'customer-return-submit', r.status === 200 && r.json?.success === true ? 'PASS' : 'FAIL',
+      `HTTP ${r.status}${r.json?.success ? ' (synthetic return request created — clean up per runbook)' : `: ${r.text.slice(0, 140)}`}`);
     return checks;
   },
   'UJ-10': async () => {
@@ -223,9 +283,30 @@ const RUNNERS = {
   },
   'UJ-11': async () => {
     const checks = [];
-    const anonInsert = await http('POST', '/rest/v1/special_order_requests', { body: { note: 'staging-harness' } });
+    const anonInsert = await http('POST', '/rest/v1/special_order_requests', { body: { product_name: 'staging-harness' } });
     check(checks, 'anon-special-order-denied', denied(anonInsert.status) ? 'PASS' : 'FAIL', `HTTP ${anonInsert.status} (anon must not insert)`);
-    check(checks, 'customer-special-order-flow', 'BLOCKED', 'needs customer creds + --mutations — runbook UJ-11');
+
+    const token = await getToken('customer');
+    if (token === null) { check(checks, 'customer-special-order-flow', 'BLOCKED', 'set STAGING_CUSTOMER_EMAIL/PASSWORD'); return checks; }
+    if (token === false) { check(checks, 'customer-special-order-flow', 'FAIL', 'customer sign-in rejected'); return checks; }
+    if (!mutations) { check(checks, 'customer-special-order-flow', 'BLOCKED', 'write journey — rerun with --mutations on confirmed staging'); return checks; }
+
+    const sub = jwtSub(token);
+    if (!sub) { check(checks, 'customer-special-order-flow', 'FAIL', 'could not read subject from the session token'); return checks; }
+    const r = await http('POST', '/rest/v1/special_order_requests', {
+      token,
+      body: {
+        user_id: sub,
+        product_name: 'STAGING-HARNESS special order',
+        notes: 'staging-harness (safe to delete)',
+        quantity: 1,
+        requester_name: 'Staging Harness',
+        requester_phone: '+201000000000',
+        requester_email: 'harness@staging.invalid',
+      },
+    });
+    check(checks, 'customer-special-order-flow', r.status === 200 || r.status === 201 ? 'PASS' : 'FAIL',
+      `HTTP ${r.status}${r.status < 300 ? ' (synthetic request inserted — clean up per runbook)' : `: ${r.text.slice(0, 140)}`}`);
     return checks;
   },
   'UJ-12': async () => {
@@ -269,7 +350,16 @@ const RUNNERS = {
     const checks = [];
     const anon = await http('POST', '/rest/v1/rpc/driver_accept_assignment', { body: { p_assignment_id: '00000000-0000-4000-8000-000000000000' } });
     check(checks, 'anon-driver-rpc-denied', denied(anon.status) ? 'PASS' : (anon.status === 404 ? 'BLOCKED' : 'FAIL'), `HTTP ${anon.status} (anon must be denied)`);
-    check(checks, 'driver-assignment-flow', 'BLOCKED', 'needs driver creds + a seeded pending assignment — follow runbook UJ-15 with --mutations');
+
+    const token = await getToken('driver');
+    if (token === null) { check(checks, 'driver-assignment-flow', 'BLOCKED', 'set STAGING_DRIVER_EMAIL/PASSWORD'); return checks; }
+    if (token === false) { check(checks, 'driver-assignment-flow', 'FAIL', 'driver sign-in rejected'); return checks; }
+    if (!mutations) { check(checks, 'driver-assignment-flow', 'BLOCKED', 'write journey — rerun with --mutations on confirmed staging'); return checks; }
+
+    const fixture = process.env.STAGING_FIXTURE_ASSIGNMENT_ID ?? '';
+    if (!fixture) { check(checks, 'driver-assignment-flow', 'BLOCKED', 'set STAGING_FIXTURE_ASSIGNMENT_ID (printed by supabase/seed/staging_fixtures.sql)'); return checks; }
+    const r = await http('POST', '/rest/v1/rpc/driver_accept_assignment', { token, body: { p_assignment_id: fixture } });
+    check(checks, 'driver-assignment-flow', r.status === 200 ? 'PASS' : 'FAIL', `HTTP ${r.status}${r.status !== 200 ? `: ${r.text.slice(0, 140)}` : ''}`);
     return checks;
   },
   'UJ-16': async () => {
@@ -289,6 +379,28 @@ const RUNNERS = {
     return [{ name: 'local-white-label-gate', status: 'SKIP', detail: 'run `npm run lint` locally (white-label gate, 40/40 surfaces) and record with the release evidence — not a staging journey' }];
   },
 };
+
+if (wantSelftest) {
+  const problems = [];
+  const ids = JOURNEYS.map((j) => j.id);
+  if (JOURNEYS.length !== 17) problems.push(`registry has ${JOURNEYS.length} journeys, expected 17`);
+  if (new Set(ids).size !== ids.length) problems.push('journey ids are not unique');
+  for (const j of JOURNEYS) {
+    if (typeof RUNNERS[j.id] !== 'function') problems.push(`${j.id} has no runner`);
+    if (!j.name || !j.mode) problems.push(`${j.id} is missing name/mode metadata`);
+  }
+  for (const id of Object.keys(RUNNERS)) {
+    if (!ids.includes(id)) problems.push(`runner ${id} is not present in the registry`);
+  }
+  if (problems.length) {
+    console.error('journeys harness SELFTEST FAILED:');
+    for (const p of problems) console.error('  - ' + p);
+    process.exit(2);
+  }
+  console.log('journeys harness selftest: OK — 17/17 journeys registered, every id has a runner, ids unique.');
+  console.log('This validates the harness only; journeys stay 0/17 executed until a real staging run.');
+  process.exit(0);
+}
 
 function journeyStatus(checks) {
   if (checks.some((c) => c.status === 'FAIL')) return 'FAIL';

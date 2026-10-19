@@ -51,6 +51,19 @@ An automated cryptographic audit was executed against `%LOCALAPPDATA%\WhiteTempl
 > **Session-10 addition (2026-10-19):** capture the comparison baseline at dump time with
 > `scripts/backup/capture-parity-baseline.ps1 -PsqlHost <host>` (same JSON shape; psql; fail-closed
 > without client tools — exit 2 verified) and pass it to `verify-restore-parity.ps1 -BaselinePath`.
+> **Session-11 additions (2026-10-19):** the CLI dump path was probed end-to-end and **fails at the
+> container-runtime layer** — `supabase db dump --project-ref …` exits 1 in ~4 s with
+> `DockerRunError: docker: command not found (podman also not found)`; the CLI executes `pg_dump`
+> inside a container runtime, so **native client tools + the DB password remain the operator path**
+> (or install Docker Desktop). New `scripts/backup/restore-rehearsal.ps1` completes the chain:
+> README SHA-256 cross-check + TOC gate + scratch-DB create (never reuses an existing name) +
+> `pg_restore` + parity + machine-readable evidence JSON; it **refuses the production host** (exit 2,
+> verified) and **refuses a pre-existing database name** (exit 2, verified). `verify-restore-parity.ps1`
+> gains `-UseEnvironmentPassword` (single-prompt flow). Two latent script bugs were found and fixed
+> while testing: `$PSScriptRoot` is empty inside `param()` defaults under `powershell -File`
+> (PS 5.1) — affected `verify-restore-parity.ps1` + `capture-parity-baseline.ps1` (defaults now
+> resolve in the body); and `new-verified-backup.ps1` contained UTF-8 em-dashes that PS 5.1
+> (ANSI file read, no BOM) turns into smart quotes, breaking the parse — it now parses clean.
 
 Once the operator provides the direct `postgres` password (`PGPASSWORD`) and runs against an isolated scratch database or local Postgres instance:
 

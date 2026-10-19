@@ -23,7 +23,7 @@ Prerequisites (all must hold — see `STAGING_ENVIRONMENT_PLAN.md`):
    optionally `20261019120000` + `supabase/tests/branch_scoped_inventory_staging.sql`.
 6. Synthetic accounts + fixtures (below) created; no real customer, prescription, or payment data.
 
-## 0. Automation (session 10) — prepared, not yet run
+## 0. Automation (sessions 10–11) — prepared, not yet run
 
 Two zero-dependency Node scripts implement the machine-executable parts of this runbook. Both refuse to
 run against the production project ref and never print secrets.
@@ -31,7 +31,7 @@ run against the production project ref and never print secrets.
 | Script | Purpose | Usage |
 | :--- | :--- | :--- |
 | `scripts/staging/staging-smoke.mjs` | Read-only acceptance probe: REST/auth reachability, catalog RPC, anonymous least-privilege (`orders` / `coupons` / `profiles` / `notifications` closed), `validate_coupon` error hygiene — the SEC-012/SEC-014 expectations | `node scripts/staging/staging-smoke.mjs` (`--dry-run` = no-network plan) |
-| `scripts/journeys/run-journeys.mjs` | API-level executor for UJ-01…UJ-16 (UJ-17 is local): per-journey assertions with `PASS` / `FAIL` / `BLOCKED` / `SKIP`; write journeys (checkout, returns, broadcast) stay `BLOCKED` unless `--mutations` is passed on confirmed staging | `node scripts/journeys/run-journeys.mjs [--only UJ-01,UJ-13] [--mutations] [--json]` |
+| `scripts/journeys/run-journeys.mjs` | API-level executor for UJ-01…UJ-16 (UJ-17 is local): per-journey assertions with `PASS` / `FAIL` / `BLOCKED` / `SKIP`; write journeys (checkout, returns, broadcast) stay `BLOCKED` unless `--mutations` is passed on confirmed staging | `node scripts/journeys/run-journeys.mjs [--selftest] [--only UJ-01,UJ-13] [--mutations] [--json]` |
 
 Honesty rules: a journey counts as executed only from a real staging run; the scripts never fake a
 `PASS`; journeys whose positive flow needs UI interaction or state that cannot be created read-only are
@@ -39,17 +39,28 @@ reported `BLOCKED` with the remaining manual step from §2. Environment variable
 described at the top of each script and must point at isolated staging only. Keep
 `CRITICAL_USER_JOURNEY_MATRIX.md` at 0/17 until executions are recorded.
 
+**Session-11 upgrades:** the harness now executes fixture-backed positive paths for UJ-09 (return
+eligibility probe + optional `request_return` under `--mutations`), UJ-11 (authenticated
+special-order insert) and UJ-15 (driver accept), driven by `STAGING_FIXTURE_ORDER_ID` /
+`STAGING_FIXTURE_ASSIGNMENT_ID`; checkout assertions are price/zone-aware; `--selftest` validates
+the harness offline (17/17 registry + runner integrity, exit 0). `scripts/staging/bootstrap-staging.ps1`
+prepares the project itself (guards + `-DryRun` verified). Additionally, a **live read-only probe
+(session 11) found the deployed `get_return_eligibility` broken (`42703`, stale pre-fix body)** —
+`B-06` — so UJ-09 execution must expect this defect on any environment that has not had repair
+migration `20261019140000` applied (`REMAINING_BLOCKERS_AND_RISKS.md`).
+
 ## 1. Synthetic fixtures
 
 | Fixture | How to create | Notes |
 | :--- | :--- | :--- |
-| Customer A / B | Supabase Admin API (email `stg-customer-a@example.test`, confirmed, password in a password manager) | B is used for tenant/ownership denial checks |
+| Customer A / B | Supabase Admin API (email `stg-customer-a@example.test`, confirmed, password in a password manager); record A's uuid for `wt.fixture_customer_id` | B is used for tenant/ownership denial checks |
 | Pharmacist | Admin API + `update profiles set role='pharmacist', branch_id='maadi' where id=…` | Branch-assigned for R-16 checks |
 | Manager, Admin | Admin API + role update | Staff console paths |
-| Driver | Admin API + `role='driver'`, `status='Active'` | Assignment/fulfilment |
+| Driver | Admin API + `role='driver'`, `status='Active'`; record the uuid for `wt.fixture_driver_id` | Assignment/fulfilment |
 | Products | `staging_fixtures.sql` (`STAGING-SYNTH-%`) | At least one in stock, one out of stock |
-| Coupon | Insert an active coupon in staging (`coupons` + `coupon_batches` if applicable) | Code recorded in the run log only (staging-only value) |
-| Delivered order | Place + fulfil a COD order through UJ-06/UJ-15 | Needed for returns/refund journeys |
+| Coupon | `staging_fixtures.sql` §6 inserts the synthetic coupon `STAGING10` (idempotent), or insert one manually | Code recorded in the run log only (staging-only value) |
+| Delivered order | `staging_fixtures.sql` §8 with `wt.fixture_customer_id`/`wt.fixture_driver_id` set (prints the `UJ-09 fixture order id`) **or** place + fulfil a COD order through UJ-06/UJ-15 | Needed for returns/refund journeys; feed the printed id into `STAGING_FIXTURE_ORDER_ID` |
+| Driver assignment | `staging_fixtures.sql` §8 (prints the `UJ-15 fixture assignment id`) | Feed into `STAGING_FIXTURE_ASSIGNMENT_ID` for the UJ-15 accept path |
 | Prescription file | Generate a synthetic 1-page PDF with the word "STAGING" | **Never a real prescription or PHI** |
 
 ## 2. Execution procedures
