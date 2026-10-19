@@ -99,7 +99,8 @@ surface; denial probes for `orders`/`profiles`/`coupons`; manager CRUD; `validat
 ### 4.3 The 17 critical user journeys (`CRITICAL_USER_JOURNEY_MATRIX.md`)
 Run each journey end-to-end in staging (web build against staging env + native app against staging
 env). Record PASS/FAIL per journey with evidence (screenshots/log references). Journeys currently
-**0/17 executed**; this is where they become executable.
+**0/17 executed**; this is where they become executable. Runnable procedures: `STAGING_JOURNEY_RUNBOOK.md`
+(session 9 — steps, negative checks, fixtures, evidence/cleanup, recording template).
 
 ### 4.4 App-level gates
 `node scripts/check-white-label.mjs` (PASS expected), `node scripts/check-no-console.mjs`,
@@ -127,8 +128,10 @@ fixtures, not real users.
 ## 6. Status
 
 - Plan: **PASS (this document)**
-- Prerequisites: **BLOCKED** (Docker/deno absent; B-01 backup missing; operator credentials needed)
-- Execution: **NOT RUN** (0/17 journeys remain unexecuted until staging exists)
+- Prerequisites: **BLOCKED** (Docker/deno absent; B-01 backup missing; operator credentials needed;
+  re-verified 2026-10-19 session 9 — the management API lists no staging project/branch)
+- Execution: **NOT RUN** (0/17 journeys remain unexecuted until staging exists; runbook ready —
+  `STAGING_JOURNEY_RUNBOOK.md`)
 
 Required from operator to unblock: (1) authorize creating the staging project; (2) run `B-01` backup
 so staging can be seeded; (3) provide staging DB password to the person running the seed (vault →

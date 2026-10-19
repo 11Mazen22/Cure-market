@@ -338,3 +338,29 @@ executed and verified:
     (`SESSION_8_EXECUTION_REPORT.md` §4).
 - **Caution:** do not push from any old local copy (e.g. `I:\White-template`) — its remote redirects
   to the archived legacy repository (pushes will be rejected, but avoid surprises).
+
+---
+
+## 13. Session-9 addendum (2026-10-19)
+
+Value-free status update; no secret values were read or recorded.
+
+- **Operator-step precision (legacy deletion):** the locally authenticated `gh` token was verified
+  (read-only `gh auth status`) to carry scopes `gist, read:org, repo, workflow` — **no
+  `delete_repo`**. The operator's deletion step therefore is:
+  `gh auth refresh -h github.com -s delete_repo` → `gh repo delete 11Mazen22/White-ecommerce-project-legacy --yes`
+  (or delete via the repository settings web UI). Not executed here; the repository stays archived
+  and read-only meanwhile.
+- **`adi-registration.properties`:** a value-echo scan proved the 26-character value exists in
+  **exactly one file** (itself — no copies anywhere in the workspace), and a word-boundary reference
+  scan found no code references (the earlier `ADI` hit is an ai-gateway comment meaning "admin
+  surfaces"; `MAADI_PHONE` is an unrelated branch constant). Classification unchanged: unreferenced
+  registration identifier; operator confirms origin; remove only if it proves to be a live credential.
+- **`SESSION_HANDOFF.md`:** the three known copies were re-confirmed present today (IMPL / original /
+  Master-Audit — 402 B each; App-Redesign has none). Structurally unchanged from §12's classification
+  (no URL/`eyJ`/credential values; operator-instruction prose). Vault/rotate (§9-E) remains the
+  operator decision.
+- **Fanar API key:** unchanged, separate finding — not printed, not rotated against an unverified
+  target, AI gateway not deployed.
+- **Repo-side gate:** `node scripts/check-no-secrets.mjs` (default + strict) continues to be the
+  verification tool; session-9 battery re-runs recorded in `SESSION_9_EXECUTION_REPORT.md`.

@@ -11,3 +11,10 @@ entrypoint = "./functions/process-return/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/process-return/*.html" ]
+
+# Guest QR tracking MUST run with verify_jwt=false: the handler performs its own
+# authorization (owner-JWT match or 128-bit QR-token match). Production v14 runs
+# this way. Do not flip to true — guests have no JWT and the platform would
+# reject them before the handler runs. See docs/SESSION_9_EXECUTION_REPORT.md (B-05).
+[functions.track-order]
+verify_jwt = false

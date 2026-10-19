@@ -43,6 +43,12 @@ An automated cryptographic audit was executed against `%LOCALAPPDATA%\WhiteTempl
    - Neither `SUPABASE_DB_PASSWORD` / `PGPASSWORD` nor Docker Desktop (`docker`) is present in the local environment, preventing a direct `pg_dump -U postgres -Fc` and a local ephemeral Postgres container test restore.
 
 ### 3.2 Operator Unblocking Runbook (To Complete `D3` Before Running Scope B Reset)
+
+> **Session-9 addition (2026-10-19):** after the restore, run `scripts/backup/verify-restore-parity.ps1`
+> against the scratch instance — it compares row/object counts with the committed counts-only baseline
+> `scripts/backup/restore-parity-baseline.json` (exit 0 = parity, 1 = mismatch, 2 = setup error).
+> Root cause 2 is unchanged: this host still has no `pg_dump`/Docker/DB password.
+
 Once the operator provides the direct `postgres` password (`PGPASSWORD`) and runs against an isolated scratch database or local Postgres instance:
 
 ```powershell

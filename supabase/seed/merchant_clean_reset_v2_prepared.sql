@@ -15,6 +15,12 @@
 --   * Gates strengthened (environment-scoped acknowledgments) and a per-table
 --     deletion manifest is printed as NOTICE rows before truncation.
 --
+-- Revision r4 (2026-10-19, session 9):
+--   * Added a read-only TARGET FINGERPRINT notice block (database name, server
+--     address/port, postmaster boot time, key row counts) so the dry-run /
+--     execution log positively records WHICH database was targeted. No deletion
+--     logic changed; all gates unchanged.
+--
 -- DO NOT RUN THIS SCRIPT ON THE LIVE PROJECT until ALL of the following hold:
 --   1. B-01 closed: fresh pg_dump -Fc completed AND a restore rehearsal verified
 --      (dump SHA-256 recorded; restore rehearsal into an isolated instance passed).
@@ -23,6 +29,7 @@
 --   3. Target-environment verification: the operator confirms, out-of-band, the
 --      exact project/DB being targeted (dashboard ref + connection) — the
 --      session-variable gate below is an acknowledgment, NOT an authorization.
+--      (r4: capture the TARGET FINGERPRINT NOTICE lines with the run record.)
 --   4. Deletion manifest reviewed: the NOTICE rows printed below match the
 --      reviewed manifest (docs/RESET_DATA_MANIFEST.md + docs/POST_RESET_VALIDATION.md).
 --   5. Explicit written operator approval for the target project.
@@ -94,6 +101,31 @@ begin
       message = 'Hard gate: wt.target_env is unset or invalid (must be ''staging'' or ''live'')',
       hint = 'Deliberately explicit: there is no default environment.';
   end if;
+end
+$$;
+
+-- ---------------------------------------------------------------------------
+-- TARGET FINGERPRINT (r4, session 9) — read-only; printed for the run log so
+-- the dry-run/approval record positively identifies the database this script
+-- actually ran on. Counts are non-PII. Capture the NOTICE line with the
+-- approval evidence.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_addr text := coalesce(inet_server_addr()::text, 'n/a');
+  v_port int  := inet_server_port();
+  v_orders bigint;
+  v_products bigint;
+  v_reservations bigint;
+  v_movements bigint;
+begin
+  select count(*) into v_orders       from public.orders;
+  select count(*) into v_products     from public.products;
+  select count(*) into v_reservations from public.inventory_reservations;
+  select count(*) into v_movements    from public.stock_movements;
+  raise notice 'TARGET FINGERPRINT: db=% server=%:% boot=% | orders=% products=% reservations=% movements=%',
+    current_database(), v_addr, v_port, pg_postmaster_start_time(),
+    v_orders, v_products, v_reservations, v_movements;
 end
 $$;
 

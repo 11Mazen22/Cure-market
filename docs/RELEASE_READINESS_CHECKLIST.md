@@ -9,6 +9,12 @@
 > `COMMERCIAL_RELEASE_GATE.md`. Scores below were re-graded in the 2026-10-17 independent audit:
 > only evidence re-produced this session counts as "verified".
 >
+> **Revision note (2026-10-19, session 9):** no score/gate changes. `B-05` regression suite 6→10 and
+> `verify_jwt=false` pinned in `config.toml`; deployed `cancel-order` v3 disposition; SEC-012/014 +
+> branch staging test scaffolds; reset r4 target fingerprint; B-01 counts-only parity baseline +
+> verifier; runnable journey runbook. Staging still absent → **0/17 journeys executed**, overall status
+> unchanged.
+>
 > **Revision note (2026-10-18, session 2):** evidence refresh — shopper-native Jest re-run after the
 > white-label batch-2 edits (`12/12`, `162/162`, exit `0`, 156.6 s); `apps/api` Jest (`7/7`, `38/38`,
 > 1269 s) with post-edit `tsc --noEmit` exit `0`; white-label gate expanded to 30 strict surfaces;

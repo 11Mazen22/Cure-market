@@ -1,6 +1,6 @@
 # CRITICAL USER JOURNEY MATRIX
 
-**Assessment date:** 2026-10-17; session-3 continuation updates 2026-10-18 (corrections + fix-pending statuses); **session-5 updates 2026-10-19** (returns/prescriptions consoles + reset-script staleness; statuses unchanged) · **session-6 update 2026-10-19** (reset r3 + branch filter + staging fixtures/tests prepared; **statuses unchanged — 0/17 executed**, staging still absent) · **session-8 update 2026-10-19** (`UJ-08` deployed-revision evidence closed — hash-anchored `track-order` v14 capture + review + 6/6 regression tests; `B-04` drift matrix completed; **still 0/17 executed** — no staging)
+**Assessment date:** 2026-10-17; session-3 continuation updates 2026-10-18 (corrections + fix-pending statuses); **session-5 updates 2026-10-19** (returns/prescriptions consoles + reset-script staleness; statuses unchanged) · **session-6 update 2026-10-19** (reset r3 + branch filter + staging fixtures/tests prepared; **statuses unchanged — 0/17 executed**, staging still absent) · **session-8 update 2026-10-19** (`UJ-08` deployed-revision evidence closed — hash-anchored `track-order` v14 capture + review + 6/6 regression tests; `B-04` drift matrix completed; **still 0/17 executed** — no staging); **session-9 update 2026-10-19** (runnable `STAGING_JOURNEY_RUNBOOK.md` added; `UJ-08` tests 6→10 and `config.toml` `verify_jwt=false` pin; **still 0/17 executed** — no staging)
 **Workspace:** `I:\White-template-Implementation-Isolated` · **Live DB:** `gntpxffonjvnvadjclpl` (read-only)
 **Methodology note:** This repository has **no E2E framework** (no Playwright/Cypress in any
 `package.json`) and **no staging database**. Executing write-journeys directly against
@@ -58,6 +58,8 @@ Status vocabulary: **PASS** (executed + observed) · **FAIL** (executed + broken
   `NOT READY — BLOCKERS REMAIN` even if all static checks pass.
 - Execution plan in place (`STAGING_ENVIRONMENT_PLAN.md`): preferred path is a cloud staging project
   seeded from the future verified `B-01` dump — do **not** replay migrations from zero (see `R-13`).
+- Runnable procedures: `STAGING_JOURNEY_RUNBOOK.md` (session 9) — per-journey steps, allowed/denied
+  checks, fixtures, evidence/cleanup, and the recording template; execute it once staging exists.
 - Recommendation before any demo: restore the (future) verified dump into a scratch Supabase
   project, seed demo data, and replay `UJ-01 … UJ-16` there; only then revise statuses.
 

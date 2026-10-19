@@ -1,7 +1,7 @@
 # PROJECT MASTER STATUS
 
 **Current overall status:** `NOT READY — BLOCKERS REMAIN`
-**Assessment date:** 2026-10-17; session-2 verification pass 2026-10-18; session-3 identity rebrand + **session-3 continuation** (security prep, containment, staging plan) 2026-10-18; **session 4** (Fanar AI platform — gateway + Auto mode, all 23 models registered) 2026-10-18; **session 5** (master requirements reconciliation + web prescriptions / admin returns / audit / branches + reset manifest) 2026-10-19; **session 6** (credential re-scan; backup artifacts re-verified + backup/verify scripts; reset-script r3 FK fixes + stronger gates; branch-scoped inventory phase 1 prepared; admin orders branch filter shipped; staging fixtures/tests prepared) 2026-10-19; **session 7** (fingerprint-only credential census across all 4 workspaces + read-only git-history queries; forged-token reclassification; repo secrets gate added to `lint`) 2026-10-19; **session 8** (verified-snapshot repository replacement executed — fresh private `White-ecommerce-project-clean`, legacy archived; `R-01` closed; continuation W2–W6: edge-drift matrix + `driver-location` restoration, `track-order` 6/6 tests, `R-15`/`R-16` reviews, handoff classification, `commit_inventory` capture prepared) 2026-10-19 · **Auditor role:** independent re-audit pass (prior claims re-derived, not trusted)
+**Assessment date:** 2026-10-17; session-2 verification pass 2026-10-18; session-3 identity rebrand + **session-3 continuation** (security prep, containment, staging plan) 2026-10-18; **session 4** (Fanar AI platform — gateway + Auto mode, all 23 models registered) 2026-10-18; **session 5** (master requirements reconciliation + web prescriptions / admin returns / audit / branches + reset manifest) 2026-10-19; **session 6** (credential re-scan; backup artifacts re-verified + backup/verify scripts; reset-script r3 FK fixes + stronger gates; branch-scoped inventory phase 1 prepared; admin orders branch filter shipped; staging fixtures/tests prepared) 2026-10-19; **session 7** (fingerprint-only credential census across all 4 workspaces + read-only git-history queries; forged-token reclassification; repo secrets gate added to `lint`) 2026-10-19; **session 8** (verified-snapshot repository replacement executed — fresh private `White-ecommerce-project-clean`, legacy archived; `R-01` closed; continuation W2–W6: edge-drift matrix + `driver-location` restoration, `track-order` 6/6 tests, `R-15`/`R-16` reviews, handoff classification, `commit_inventory` capture prepared; **session 9** — `track-order` tests 6→10 + `verify_jwt=false` config pin, `cancel-order` v3 disposition, SEC-012/014 + branch staging tests, reset r4 fingerprint, B-01 parity baseline/verifier, journey runbook) 2026-10-19 · **Auditor role:** independent re-audit pass (prior claims re-derived, not trusted)
 **Workspace:** `I:\White-template-Implementation-Isolated` (git repo since session 8 — `main` initial commit `9e02e813…` pushed to the fresh private `White-ecommerce-project-clean`; `R-01` closed)
 **Live DB:** `gntpxffonjvnvadjclpl` (`Motahheda Pharmacy`) — accessed **read-only** throughout
 
@@ -33,6 +33,15 @@ deployments; Actions disabled pre-push → 0 workflow runs); the legacy reposito
 `White-ecommerce-project-legacy`, archived, collaborator removed (**deletion remains the operator
 step**). `R-01` closed. Evidence: `SESSION_8_EXECUTION_REPORT.md`,
 `SECURITY_CONTAINMENT_STATUS.md` §12.
+
+**Session 9 (2026-10-19) headline:** no gate upgrade — `B-01`/`B-02`/`R-10` remain open (staging still
+absent, re-verified read-only; the dump is still blocked by missing client tools/credentials on this
+host). The session hardened what can be hardened without a deploy: `track-order` regression tests
+**10/10** (driver-card derivation, fresh/stale ping, query discipline) and `verify_jwt=false` pinned in
+`supabase/config.toml` (deploy footgun); deployed `cancel-order` v3 fully characterized (local
+RPC-delegating revision authoritative); SEC-012/014 + branch staging test scaffolds; reset script r4
+target fingerprint; counts-only parity baseline + verifier script for the restore rehearsal; runnable
+journey runbook. Evidence: `SESSION_9_EXECUTION_REPORT.md`.
 
 ---
 

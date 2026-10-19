@@ -10,6 +10,10 @@ may execute until every gate item in §5 is satisfied and signed off. Session-6 
 the storage archive was re-verified as an **exact multiset match** (22/22, SHA-256 + byte length,
 duplicates included) by the new `scripts/backup/verify-backup-artifacts.ps1`; the credential-holding
 operator can produce the missing dump with the prepared `scripts/backup/new-verified-backup.ps1`.
+**Session-9 addition (2026-10-19):** a committed counts-only parity baseline
+(`scripts/backup/restore-parity-baseline.json`, captured read-only via the management API) plus
+`scripts/backup/verify-restore-parity.ps1` (SecureString prompt; exit 0 = parity, 1 = mismatch,
+2 = setup error) make the restore-rehearsal acceptance step mechanical.
 
 ---
 

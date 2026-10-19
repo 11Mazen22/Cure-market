@@ -21,6 +21,16 @@ via Supabase MCP plus `get_advisors`; no DDL/DML executed).
 | Security (`SEC-012`/`SEC-014`) / AI gateway | No deploys; gateway tests re-run 117/117; prepared migrations unchanged. | **PREPARED / NOT DEPLOYED (unchanged)** |
 | 17 journeys | Staging still absent → none executed. | **NOT RUN (unchanged)** |
 
+**Session-9 delta (2026-10-19, no matrix rows re-graded):**
+
+| Area | Session-9 movement | Status |
+| :--- | :--- | :--- |
+| `B-05` `track-order` | Regression suite **6 → 10** (driver-card first-name-only derivation, fresh ping, stale-ping suppression, guest/no-driver query discipline); `config.toml` pins `verify_jwt=false`; deployed-vs-local divergence characterized and contract-checked against web+native clients. | **SOURCE + TEST COMPLETE — RUNTIME PENDING** |
+| `B-04` drift | Deployed `cancel-order` v3 fully characterized (service-role direct-write, no idempotency, unchecked release loop, driver any-status cancel); local RPC-delegating revision authoritative for a future authorized deploy; **no deploy**. | **REMEDIATED — VERIFICATION PENDING** |
+| `B-01` backup | Counts-only parity baseline + `verify-restore-parity.ps1` committed; dump/restore still blocked (no `pg_dump`/Docker/DB password here). | **BLOCKED (unchanged)** |
+| `B-02`/`B-03`/`R-15`/`R-16` | Staging re-verified absent; SEC-012/014 + branch staging test scaffolds; reset script r4 target fingerprint; branch test hardening. | **BLOCKED / PREPARED (unchanged)** |
+| Journeys | Runnable `STAGING_JOURNEY_RUNBOOK.md` added; **0/17 executed**. | **NOT RUN (unchanged)** |
+
 **Method.** Every master-prompt requirement area was reconciled against (a) the actual repository,
 (b) the canonical docs set, and (c) all execution reports (sessions 1–4 + this session). Statuses are
 grounded in the highest evidence tier actually available; nothing is marked PASS without executable or

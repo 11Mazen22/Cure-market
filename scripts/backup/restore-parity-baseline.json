@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "captured_at_utc": "2026-10-19",
+  "captured_via": "Supabase MCP read-only SQL (counts only; no row data)",
+  "project_ref": "gntpxffonjvnvadjclpl",
+  "database_size_bytes": 292990099,
+  "tables": {
+    "public.orders": 30,
+    "public.products": 8283,
+    "public.profiles": 24,
+    "public.prescriptions": 7,
+    "public.notifications": 924,
+    "public.coupon_redemptions": 0,
+    "public.coupon_batches": 0,
+    "public.inventory_reservations": 326,
+    "public.inventory_state": 8283,
+    "public.stock_movements": 661,
+    "public.driver_locations": 17,
+    "public.admin_audit_log": 96,
+    "public.return_requests": 0,
+    "storage.objects": 22,
+    "auth.users": 27
+  },
+  "objects": {
+    "policies_public_and_storage": 210,
+    "functions_public_schema": 409,
+    "public_base_tables": 94,
+    "applied_migrations": 158
+  },
+  "notes": [
+    "Counts captured read-only on 2026-10-19 (session 9). Live data drifts: a restore rehearsal must compare against a baseline captured at dump time for exactness; this committed baseline is the reference and verify-restore-parity.ps1 prints per-item deltas.",
+    "auth.users is included for completeness; Supabase-managed identity providers are not fully reconstructable from a database dump (see SAFE_BACKUP_AND_RESTORE_RUNBOOK.md).",
+    "No row data, PII, or secrets are contained in this file - counts only."
+  ]
+}

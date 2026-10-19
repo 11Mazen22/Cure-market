@@ -18,8 +18,15 @@ const order = {
   assigned_driver_id: null,
 };
 
-function createHandler() {
+function createHandler(overrides = {}) {
   const selections = [];
+  const queries = [];
+  const filterLog = [];
+  const rows = {
+    orders: { ...order, ...(overrides.order ?? {}) },
+    profiles: overrides.profile ?? null,
+    driver_locations: overrides.ping ?? null,
+  };
   let handler;
   const createClient = (_url, key, options) => {
     if (key === 'anon-key') {
@@ -40,12 +47,13 @@ function createHandler() {
     assert.equal(key, 'service-key');
     return {
       from(table) {
-        assert.equal(table, 'orders');
+        assert.ok(table in rows, `unexpected table queried: ${table}`);
+        queries.push(table);
         const filters = {};
         let selected;
         return {
           select(columns) {
-            selected = columns.split(',');
+            selected = columns.split(',').map((column) => column.trim());
             selections.push(selected);
             return this;
           },
@@ -53,10 +61,19 @@ function createHandler() {
             filters[column] = value;
             return this;
           },
+          order() {
+            return this;
+          },
+          limit() {
+            return this;
+          },
           async maybeSingle() {
-            const matches = Object.entries(filters).every(([column, value]) => order[column] === value);
+            filterLog.push({ table, filters: { ...filters } });
+            const row = rows[table];
+            if (row === null) return { data: null, error: null };
+            const matches = Object.entries(filters).every(([column, value]) => row[column] === value);
             return {
-              data: matches ? Object.fromEntries(selected.map((column) => [column, order[column]])) : null,
+              data: matches ? Object.fromEntries(selected.map((column) => [column, row[column]])) : null,
               error: null,
             };
           },
@@ -80,7 +97,7 @@ function createHandler() {
     Date,
     console,
   });
-  return { handler, selections };
+  return { handler, selections, queries, filterLog };
 }
 
 async function invoke(handler, token, authorization) {
@@ -156,4 +173,54 @@ test('a guest token never unlocks driver or location data', async () => {
   assert.equal(result.body.driver, null);
   assert.equal(result.body.location, null);
   assert.equal(result.body.last_location_at, undefined);
+});
+
+test('owner with an assigned driver gets the driver card and a fresh location ping', async () => {
+  const capturedAt = new Date(Date.now() - 5_000).toISOString();
+  const { handler, queries, filterLog } = createHandler({
+    order: { assigned_driver_id: 'driver-1' },
+    profile: { id: 'driver-1', full_name: 'Ahmed Hassan', phone: '+201000000000' },
+    ping: { order_id: orderId, driver_id: 'driver-1', lat: 30.05, lng: 31.23, captured_at: capturedAt },
+  });
+  const result = await invoke(handler, undefined, 'Bearer owner');
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body.driver, { first_name: 'Ahmed', phone: '+201000000000' });
+  assert.deepEqual(result.body.location, { lat: 30.05, lng: 31.23, captured_at: capturedAt });
+  assert.equal(result.body.last_location_at, capturedAt);
+  assert.deepEqual(queries, ['orders', 'profiles', 'driver_locations']);
+  assert.deepEqual(filterLog[2].filters, { order_id: orderId, driver_id: 'driver-1' });
+  // Only the derived first name goes out — never the raw full_name.
+  assert.doesNotMatch(JSON.stringify(result.body), /Hassan/);
+});
+
+test('owner with a stale ping receives no location but keeps the last-ping timestamp', async () => {
+  const capturedAt = new Date(Date.now() - 5 * 60_000).toISOString();
+  const { handler } = createHandler({
+    order: { assigned_driver_id: 'driver-1' },
+    profile: { id: 'driver-1', full_name: 'Ahmed Hassan', phone: '+201000000000' },
+    ping: { order_id: orderId, driver_id: 'driver-1', lat: 30.05, lng: 31.23, captured_at: capturedAt },
+  });
+  const result = await invoke(handler, undefined, 'Bearer owner');
+  assert.equal(result.status, 200);
+  assert.equal(result.body.location, null);
+  assert.equal(result.body.last_location_at, capturedAt);
+});
+
+test('a guest token never triggers driver or location lookups', async () => {
+  const { handler, queries } = createHandler({ order: { assigned_driver_id: 'driver-1' } });
+  const result = await invoke(handler, qrToken, 'Bearer anon');
+  assert.equal(result.status, 200);
+  assert.equal(result.body.driver, null);
+  assert.equal(result.body.location, null);
+  assert.equal(result.body.last_location_at, undefined);
+  assert.deepEqual(queries, ['orders']);
+});
+
+test('owner without an assigned driver pays no driver or location lookups', async () => {
+  const { handler, queries } = createHandler();
+  const result = await invoke(handler, undefined, 'Bearer owner');
+  assert.equal(result.status, 200);
+  assert.equal(result.body.driver, null);
+  assert.equal(result.body.location, null);
+  assert.deepEqual(queries, ['orders']);
 });
