@@ -1,7 +1,10 @@
 -- =============================================================================
 -- capture_commit_inventory_ddl.sql — repository capture of a remote-only RPC
 -- =============================================================================
--- STATUS: PREPARED — NOT APPLIED (unapplied migration #4, session 8, 2026-10-19).
+-- STATUS: APPLIED to production 2026-10-19 (session 13, direct authorized
+-- apply) as remote version 20261019195300; canonical row 20261019130000 was
+-- reconciled by 20261019210000_reconcile_session13_applied_versions.sql.
+-- Post-apply verification: definition md5 unchanged (ccd27efd86e03cc1888a462fd46033cd).
 -- This is the R-16 reconciliation for the remote-only `commit_inventory`.
 --
 -- WHY: `commit_inventory(uuid, uuid, text)` exists in the live project but was created

@@ -22,8 +22,15 @@
 #   powershell -File scripts/backup/restore-rehearsal.ps1 `
 #       -BundleDir "C:\Users\mazen\AppData\Local\WhiteTemplate-Backups\20261019-120000-live" `
 #       -TargetHost localhost [-Port 5432] [-User postgres] [-Database my_scratch] `
-#       [-SkipHashCheck] [-AllowDrift] [-BaselinePath <captured-baseline.json>]
+#       [-SkipHashCheck] [-AllowDrift] [-BaselinePath <captured-baseline.json>] `
+#       [-ExcludeExtension pg_cron,pg_net,supabase_vault]
 #   automation: set PGPASSWORD and add -UseEnvironmentPassword to skip the prompt.
+#
+# -ExcludeExtension is for platform-only extensions that cannot be installed on
+# the rehearsal host (they are not part of the application schema). It writes a
+# filtered pg_restore TOC and skips the extension + its config-data entries.
+# The exclusion is recorded in the evidence JSON; parity still verifies every
+# application table, policy, function and migration row.
 #
 # EXIT: 0 = restore + parity PASS (or drift allowed); 1 = restore/parity FAIL; 2 = setup/guard error.
 # =============================================================================
@@ -36,6 +43,7 @@ param(
     [switch]$SkipHashCheck,
     [switch]$AllowDrift,
     [string]$BaselinePath = "",
+    [string[]]$ExcludeExtension = @(),
     [switch]$UseEnvironmentPassword
 )
 
@@ -92,6 +100,42 @@ $tocLines = (& pg_restore -l $dump.FullName | Measure-Object -Line).Lines
 if ($tocLines -lt 100) { Write-Host "FAIL: pg_restore -l returned only $tocLines entries - dump looks wrong."; exit 1 }
 Write-Host "TOC  : $tocLines entries."
 
+# Optional platform-extension exclusion: build a filtered TOC list so the
+# rehearsal can run on a host without pg_cron/pg_net/supabase_vault.
+$tocListPath = ""
+$excludedTocEntries = 0
+$excludeSet = @{}
+if ($ExcludeExtension.Count -gt 0) {
+    foreach ($name in $ExcludeExtension) {
+        # -File binding can deliver "a,b,c" as one string; accept both forms.
+        foreach ($part in ("$name" -split ',')) {
+            $trimmed = $part.Trim()
+            if ($trimmed) { $excludeSet[$trimmed.ToLower()] = $true }
+        }
+    }
+    # Extension -> schema that only exists because the extension creates it.
+    $extensionDataSchemas = @{ 'pg_cron' = 'cron'; 'pg_net' = 'net'; 'supabase_vault' = 'vault' }
+    $tocListPath = Join-Path $BundleDir ("restore-toc-filtered-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".list")
+    $kept = New-Object System.Collections.Generic.List[string]
+    foreach ($line in (& pg_restore -l $dump.FullName)) {
+        $drop = $false
+        foreach ($name in $excludeSet.Keys) {
+            $escaped = [regex]::Escape($name)
+            if ($line -match "EXTENSION - $escaped(\s|$)") { $drop = $true }
+            if ($line -match "COMMENT - EXTENSION $escaped(\s|$)") { $drop = $true }
+            if ($extensionDataSchemas.ContainsKey($name)) {
+                $schema = [regex]::Escape($extensionDataSchemas[$name])
+                if ($line -match "(TABLE DATA|SEQUENCE SET) $schema ") { $drop = $true }
+            }
+        }
+        if ($drop) { $excludedTocEntries++ } else { $kept.Add($line) }
+    }
+    if ($kept.Count -lt 100) { Write-Host "FAIL: filtered TOC has only $($kept.Count) entries - refusing."; exit 1 }
+    [IO.File]::WriteAllLines($tocListPath, $kept)
+    Write-Host "TOC filter: excluding $excludedTocEntries entries for: $($ExcludeExtension -join ', ')"
+    Write-Host "Filtered TOC: $tocListPath"
+}
+
 # 3. Single password acquisition (interactive prompt, or session PGPASSWORD with
 #    -UseEnvironmentPassword); reused by the parity step via the environment.
 if ($UseEnvironmentPassword) {
@@ -126,7 +170,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "create database failed (exit $LASTEXITCODE)" }
 
     Write-Host "Restoring $($dump.Name) -> $Database ..."
-    & pg_restore --no-owner --no-privileges -h $TargetHost -p $Port -U $User -d $Database $dump.FullName 2> $errLog
+    if ($tocListPath) {
+        & pg_restore --no-owner --no-privileges -h $TargetHost -p $Port -U $User -d $Database -L $tocListPath $dump.FullName 2> $errLog
+    } else {
+        & pg_restore --no-owner --no-privileges -h $TargetHost -p $Port -U $User -d $Database $dump.FullName 2> $errLog
+    }
     $restoreExit = $LASTEXITCODE
     $errCount = (Select-String -Path $errLog -Pattern '\berror\b' -ErrorAction SilentlyContinue | Measure-Object).Count
     Write-Host "pg_restore exit=$restoreExit  error-lines=$errCount  log=$errLog"
@@ -158,6 +206,9 @@ finally {
         dump_sha256      = $hash
         hash_verified    = $hashVerified
         toc_entries      = $tocLines
+        excluded_extensions = @($excludeSet.Keys)
+        excluded_toc_entries = $excludedTocEntries
+        filtered_toc     = $tocListPath
         target_host      = $TargetHost
         scratch_database = $Database
         restore_exit     = $restoreExit

@@ -82,6 +82,26 @@ supabase_vault config tables, pg_net). `B-02`: operator chose a new free project
 16/16, domain 15/15, gateway 117/117, track-order 14/14, drift 16/16, backup 22/22, build 0).
 Push declined (kept local). Evidence: `SESSION_12_EXECUTION_REPORT.md`.
 
+**Session 13 (2026-10-19) headline:** direct-production completion under operator authorization
+(no push, no Vercel/Git deploys). `B-01` **RESOLVED** — production `pg_dump -Fc`
+(SHA-256 `fb769b29…5c2ce1`, dump-time parity baseline) restored cleanly into a local scratch
+cluster (`pg_restore` exit 0, 0 errors, 11 platform-impossible TOC entries excluded via a new
+documented `-ExcludeExtension` filter) → **19/19 parity PASS**; `B-03` **RESOLVED** — `SEC-012`
+(`20261019194843`) + `SEC-014` (`20261019194854`) + anon-read follow-ups applied and verified
+(anon: 12 SELECT-only objects, 0 sequences; sensitive tables fail closed `42501`), rollback SQL in
+`docs/evidence/session-13/`; branch-scoped inventory phase 1 applied (`20261019195201`, `R-16`)
+with `branch_inventory_summary()` role checks and trigger stamping verified in rolled-back
+transactions; migration history reconciled to canonical repo versions
+(`20261019210000`, remote row `20261019204031`). `B-04`: the authoritative RPC-delegating
+`cancel-order` revision was made import-free and deployed (v8) — but **new edge artifacts never
+boot** in this project's runtime: every v5–v8 deployment is killed at wall clock with ~5 ms CPU
+and no handler logs, while all eight older deployments answer in ≤1.3 s, and `process-return`
+(last updated 2026-10-17) shows the identical pre-existing signature → new platform-level
+blocker **`B-07`** (Supabase-side redeploy/investigation; callers can use
+`execute_order_cancellation` directly, verified in rolled-back production transactions).
+Safe read-only production probes executed for `UJ-01/02/03/06/08/13`; journeys remain **0/17**
+(staging-only). Evidence: `SESSION_13_EXECUTION_REPORT.md`.
+
 ---
 
 ## 1. Executive summary

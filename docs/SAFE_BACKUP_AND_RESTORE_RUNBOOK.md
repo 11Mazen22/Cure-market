@@ -2,7 +2,9 @@
 
 **Scope:** `gntpxffonjvnvadjclpl` (`Motahheda Pharmacy` — live business data) and the
 `I:\White-template-Implementation-Isolated` workspace.
-**Status: RESET GATE CLOSED — BLOCKED.** Neither the original
+**Status: RESET GATE CLOSED — BLOCKED.** (Backup half satisfied in session 13 — production dump
++ 19/19 restore rehearsal PASS, see §5/§8; reset execution itself is still blocked pending
+staging.) Neither the original
 (`supabase/seed/merchant_clean_reset_and_demo_seed.sql` — stale schema, see `RESET_DATA_MANIFEST.md` §4)
 nor the current prepared script (`supabase/seed/merchant_clean_reset_v2_prepared.sql`, revision **r5**)
 may execute until every gate item in §5 is satisfied and signed off. Session-6 re-verification
@@ -134,8 +136,40 @@ storage backend. The 22-object archive in §1 covers bytes. After restore, re-ve
 6. Reset executes via `supabase/seed/merchant_clean_reset_and_demo_seed.sql` **inside a
    transaction** wherever possible, with a post-reset count report appended to the backup folder.
 
-**Current state against the gate:** items 1–4 cannot be demonstrated in this environment (no
-`pg_dump`, no credentials); item 5 is not granted. → **Gate remains CLOSED. Reset is BLOCKED.**
+**Current state against the gate (updated session 13, 2026-10-19):** items **1–3 are now
+DEMONSTRATED** on the live project — production `pg_dump -Fc` with SHA-256 recorded (bundle
+`C:\Users\mazen\AppData\Local\WhiteTemplate-Backups\20261019-223318-live\`, dump SHA-256
+`fb769b292483bea16839c1f9c647293e7d6d544317639d0425a067e1255c2ce1`), `pg_restore` exit 0 into a
+local scratch cluster, and **19/19 parity PASS** against a dump-time baseline (restored size
+81,204,915 bytes). Item 4 (storage 22/22) remains verified by `verify-backup-artifacts.ps1`;
+item 5 (written reset authorization) is **not granted**; item 6 (reset execution) stays blocked
+until staging exists and the reset script is dry-run there. → **Backup half of the gate: PASS.
+Reset itself remains CLOSED/BLOCKED.**
+
+## 8. Session-13 completion record — production dump + restore rehearsal (2026-10-19)
+
+Executed end-to-end against the live project with the operator's credentials (secret file, never
+printed):
+
+| Step | Result |
+| :--- | :--- |
+| `pg_dump -Fc` (portable PG 17.8, pooler) | exit 0 — `gntpxffonjvnvadjclpl.dump`, SHA-256 `fb769b29…5c2ce1`, 548 TOC entries |
+| Dump-time parity baseline | `baseline-captured.json` captured immediately around the dump |
+| Pre-apply ACL schema dump | `pre-sec012-014-schema.sql`, SHA-256 `20da16c5…da7f6ba` |
+| Restore into scratch cluster (`127.0.0.1:54329`, `wti_rehearsal_prod3`) | `pg_restore` exit 0, **0 errors**, 11 TOC entries excluded |
+| Parity verification | **19/19 PASS** (counts + key invariants), restored size 81,204,915 bytes |
+
+Tooling changes validated by execution: `restore-rehearsal.ps1` gained `-ExcludeExtension`
+(excludes extension objects — plus their `COMMENT`, `TABLE DATA`, `SEQUENCE SET` entries — with
+evidence fields) because `pg_cron`, `pg_net`, and `supabase_vault` have no Windows builds; a
+string-index size-parse bug was fixed in `capture-parity-baseline.ps1` and
+`verify-restore-parity.ps1` (previously truncated multi-digit sizes to one character). The
+remaining Windows rehearsal limitation is documented: platform extensions cannot be installed
+locally, so their objects are excluded from the rehearsal while all application objects are
+restored and parity-checked.
+
+Rollback SQL for the session-13 schema changes (independent of this dump) lives in
+`docs/evidence/session-13/`.
 
 ## 6. Rollback plan if a reset was wrongly executed
 

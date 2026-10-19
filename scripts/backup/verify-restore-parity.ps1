@@ -114,7 +114,10 @@ union all select 'migrations', count(*)::text from supabase_migrations.schema_mi
     }
 
     # Informational: database size (not a parity gate; physical size varies with restore/vacuum).
-    $size = (Invoke-ScalarQuery "select pg_database_size(current_database())::text")[0]
+    # Join the scalar output: a single-line psql result is unrolled to a string by the
+    # function return, and indexing a string with [0] would take one DIGIT.
+    $sizeRaw = Invoke-ScalarQuery "select pg_database_size(current_database())::text"
+    $size = ("" + ($sizeRaw -join '')).Trim()
     Write-Host ("INFO: restored database size = {0} bytes (baseline {1} bytes; informational only)." -f $size, $baseline.database_size_bytes)
 }
 finally {

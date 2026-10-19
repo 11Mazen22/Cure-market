@@ -12,8 +12,8 @@
 
 | ID | Severity | Finding (live, 2026-10-18) | Deliverable | Status |
 | --- | --- | --- | --- | --- |
-| `SEC-012` | HIGH | Policy `coupons: authenticated read active` (SELECT, `{public}`) lets any signed-in user enumerate every active coupon code via PostgREST. Bonus: remote-only drift policy `coupon_batches public read` exposes active batch metadata anonymously. | `supabase/migrations/20261018120000_sec012_coupon_read_scoping.sql` | **FIX PREPARED — NOT APPLIED** |
-| `SEC-014` | HIGH | `anon` holds arwdDxtm-class grants on ~85 `public` tables (incl. **78 TRUNCATE** rows) + USAGE on 5 sequences. RLS blocks today's data access, but any future policy mistake becomes direct exposure. | `supabase/migrations/20261018120100_sec014_anon_least_privilege.sql` | **FIX PREPARED — NOT APPLIED** |
+| `SEC-012` | HIGH | Policy `coupons: authenticated read active` (SELECT, `{public}`) lets any signed-in user enumerate every active coupon code via PostgREST. Bonus: remote-only drift policy `coupon_batches public read` exposes active batch metadata anonymously. | `supabase/migrations/20261018120000_sec012_coupon_read_scoping.sql` | **APPLIED + VERIFIED (2026-10-19, session 13; remote row `20261019194843`)** |
+| `SEC-014` | HIGH | `anon` holds arwdDxtm-class grants on ~85 `public` tables (incl. **78 TRUNCATE** rows) + USAGE on 5 sequences. RLS blocks today's data access, but any future policy mistake becomes direct exposure. | `supabase/migrations/20261018120100_sec014_anon_least_privilege.sql` (+ anon-read follow-up `20261019120500`) | **APPLIED + VERIFIED (2026-10-19, session 13; remote rows `20261019194854` + `20261019194951`/`20261019195041`)** |
 | `B-04`/`SEC-016` | MEDIUM | Edge-function source drift (remote vs repo) cannot be inspected without `deno`/access token. | Verification procedure §7 (no code change) | **UNVERIFIED** |
 | `B-05` | MEDIUM | `track-order` handler auth. | Static review **PASS** (§7). No source change needed. Deployed-revision check remains blocked by `B-04`. | **REVIEWED (source); deployed UNVERIFIED** |
 | `AR-04` (audit claim) | — | Prior audit claimed an anonymous insert path on `special_order_requests`. **Corrected:** the INSERT policy is `{authenticated}`-only (`WITH CHECK (auth.uid() IS NOT NULL AND (user_id IS NULL OR user_id = auth.uid()))`). | Correction recorded in `FINAL_INDEPENDENT_AUDIT.md` | **CORRECTED** |
@@ -25,15 +25,24 @@ static client scans of `apps/shopper-web/src` + `apps/shopper-native/src` (2026-
 
 ---
 
-## 2. Prepared change set (forward-only, unapplied)
+## 2. Prepared change set (forward-only; APPLIED 2026-10-19 in session 13)
 
 ```
 supabase/migrations/20261018120000_sec012_coupon_read_scoping.sql
 supabase/migrations/20261018120100_sec014_anon_least_privilege.sql
+supabase/migrations/20261019120500_sec014_followup_anon_read_dependencies.sql   (added session 13)
 ```
 
-Both files: `BEGIN … COMMIT` + `NOTIFY pgrst, 'reload schema';`, header comments state authorization
-gate + rationale + evidence, no data changes. They are NOT yet in any environment.
+Both original files: `BEGIN … COMMIT` + `NOTIFY pgrst, 'reload schema';`, header comments state
+authorization gate + rationale + evidence, no data changes. Session 13 applied them directly to
+production under the operator's direct-production authorization (with per-statement transactional
+dry-runs and post-apply verification), followed by the anon-read follow-up grants for
+`inventory_state` and `search_synonyms`, which are the two dependencies of intentional anonymous
+read paths (`available_inventory`, `search_effective_products`). Canonical migration rows were
+reconciled by `20261019210000_reconcile_session13_applied_versions.sql`; executable rollback SQL
+lives in `docs/evidence/session-13/`. Historical staging gates (`B-01`/`B-02`) were satisfied
+differently: `B-01` completed (dump + 19/19 restore rehearsal); `B-02` was waived by the operator's
+direct-production authorization.
 
 ---
 
@@ -166,12 +175,20 @@ SELECT has_table_privilege('anon','public.orders','SELECT')        AS anon_order
 
 ---
 
-## 8. Approvals required (B-03)
+## 8. Approvals required (B-03) — GRANTED AND EXERCISED (2026-10-19)
 
 > *Authorize applying `20261018120000_sec012_coupon_read_scoping.sql` and
 > `20261018120100_sec014_anon_least_privilege.sql` to the live project `gntpxffonjvnvadjclpl`, after a
 > verified backup (B-01) and a successful staging dry-run, with the §6 verification matrix executed
 > and recorded.*
+>
+> **Session-13 disposition:** the operator authorized direct production completion (staging dry-run
+> waived); the backup half was completed in full (`B-01`: dump + 19/19 restore rehearsal). Both
+> migrations plus the anon-read follow-up were applied and verified on 2026-10-19 — see
+> `SESSION_13_EXECUTION_REPORT.md` and `DATABASE_MIGRATION_RECONCILIATION.md` §9 for the recorded
+> verification matrix. Staging-only test items replaced by live verification are noted there.
 
 Nothing in this plan may be applied until that statement is confirmed. All items above remain
 **BLOCKED** on this approval (and `B-01`, `B-02`).
+→ **Superseded on 2026-10-19:** approval was granted and the fixes were applied under session 13;
+this closing gate text is retained for history only.

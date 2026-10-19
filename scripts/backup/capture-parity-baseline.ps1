@@ -109,7 +109,10 @@ union all select 'migrations', count(*)::text from supabase_migrations.schema_mi
         if (-not $obj.ContainsKey($k)) { throw "missing object counter: $k" }
     }
 
-    $size = [long]((Invoke-ScalarQuery "select pg_database_size(current_database())::text")[0])
+    # Join scalar output: a single-line psql result is unrolled to a string by
+    # the function return, and indexing a string with [0] would take one DIGIT.
+    $sizeRaw = Invoke-ScalarQuery "select pg_database_size(current_database())::text"
+    $size = [long](("" + ($sizeRaw -join '')).Trim())
 
     $baseline = [ordered]@{
         schema_version      = 1

@@ -29,7 +29,10 @@
 --   - Only the authenticated-wide SELECT and the unused public batch read
 --     disappear.
 --
--- STATUS: NOT APPLIED — requires operator authorization (blocker B-03).
+-- STATUS: APPLIED to production 2026-10-19 (session 13, direct authorized
+-- apply) as remote version 20261019194843; canonical row 20261018120000 was
+-- reconciled by 20261019210000_reconcile_session13_applied_versions.sql.
+-- Rollback: docs/evidence/session-13/ROLLBACK_sec012_policies.sql.
 -- Forward-only, no data changes. Review: docs/SECURITY_REMEDIATION_PLAN.md §3.
 -- =============================================================================
 

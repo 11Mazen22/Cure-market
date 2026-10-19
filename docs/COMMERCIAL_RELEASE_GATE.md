@@ -22,7 +22,14 @@ automation prepared; **no gate upgrade** — `B-01`/`B-02`/`R-10` still open) ·
 `bootstrap-staging.ps1` prepared (guards verified); Docker-free `functions deploy --use-api` verified;
 **new live defect `B-06`** — returns pipeline pre-fix body, repair migration prepared/unapplied;
 legacy-repo secret scanning found disabled; **no gate upgrade** — `B-01`/`B-02`/`B-03`/`R-10` still
-open)
+open) · re-affirmed session-12-13 continuation 2026-10-19 (direct-production completion: `B-01`
+**RESOLVED** — production `pg_dump -Fc` + clean restore + **19/19 parity PASS** with SHA-256-anchored
+evidence; `B-03` **RESOLVED** — `SEC-012`/`SEC-014` + anon-read follow-up applied and verified with
+rollback SQL; branch inventory phase 1 applied (`R-16`); migration bookkeeping reconciled
+(`20261019210000`); `cancel-order` secure revision deployed but **platform-blocked** (new edge
+artifacts never boot — new `B-07`, with pre-existing `process-return` hang); journeys **0/17**
+(staging-only, safe read-only production probes recorded); no push / no Vercel deploys;
+**no gate upgrade** — `B-02`/`R-10`/`B-07` still open)
 **Decision:** **ALL GATES DENIED — overall status `NOT READY — BLOCKERS REMAIN`**
 **Rule:** a gate may be granted only when every prerequisite row below shows Verified evidence
 referenced in this docs set. No gate is granted on the basis of prior self-reported claims alone
@@ -39,10 +46,10 @@ referenced in this docs set. No gate is granted on the basis of prior self-repor
 | 1.1 | Demo environment isolated from live pharmacy data (staging project or strictly read-only demo script) | **BLOCKED** — no staging project exists; live DB is the only environment (`B-02`) |
 | 1.2 | Typechecks/builds/tests pass in the isolated workspace | **VERIFIED, re-run (continuation)**: shopper-web `tsc --noEmit` exit 0; native Jest 12/12 suites, 162/162 tests exit 0 (192 s); `check-no-console` exit 0; shopper-web `vite build` exit 0 (2m 2s). Session-2 runs in `IMPLEMENTATION_EXECUTION_REPORT.md` §Session 2. **Session 4:** gateway 117/117, native 13/13 suites, build+gates exit 0. **Session 5 (2026-10-19):** typecheck + no-console + white-label (40 surfaces) exit 0; `vite build` exit 0; domain-prescriptions 15/15; web-logic 12/12 |
 | 1.3 | No live-merchant branding on demo-facing surfaces | **VERIFIED (2026-10-18)** — full rebrand to Cure Market; **hardened** `check-white-label.mjs` (40 strict surfaces, broader variant patterns) exit `0`, no backlog; continuation closed slug/EAS/Firebase/dev-script stragglers; internal residuals listed in `WHITE_LABEL_MERCHANT_SETUP.md` §12 |
-| 1.4 | No open CRITICAL/HIGH security exploit path reachable in the demo flow | **VERIFIED for prior findings** (SEC-001…SEC-011 re-confirmed live); SEC-012/014 **fix migrations prepared (unapplied)** with test matrix — no proven demo-flow exploit path via PostgREST |
-| 1.5 | Rollback path for anything the demo writes | **NOT AVAILABLE** — no verified DB restore capability (`B-01`) |
+| 1.4 | No open CRITICAL/HIGH security exploit path reachable in the demo flow | **VERIFIED for prior findings** (SEC-001…SEC-011 re-confirmed live); SEC-012/014 **applied to production + verified (2026-10-19, session 13)** — anonymous enumeration paths closed, anon reduced to 12 SELECT-only objects, write paths fail closed `42501`; no proven demo-flow exploit path via PostgREST |
+| 1.5 | Rollback path for anything the demo writes | **AVAILABLE (2026-10-19, session 13)** — production dump (SHA-256 `fb769b29…5c2ce1`) + clean restore rehearsal **19/19 parity PASS**; rollback SQL for the session-13 schema changes in `docs/evidence/session-13/` (`B-01` resolved) |
 
-➡️ **Decision: DENIED.** Nearest blockers: 1.1, 1.5 (both stem from `B-01`/`B-02`).
+➡️ **Decision: DENIED.** Nearest blocker: 1.1 (no staging; `B-02`).
 
 ### Gate 2 — READY FOR LIMITED PILOT
 
@@ -51,8 +58,8 @@ Adds to Gate 1:
 | # | Prerequisite | Evidence status |
 | :--- | :--- | :--- |
 | 2.1 | All critical user journeys executed end-to-end in staging with recorded results | **NOT RUN** — 0/17 executed (`CRITICAL_USER_JOURNEY_MATRIX.md`) |
-| 2.2 | Verified full backup + restore rehearsal | **BLOCKED** (`B-01`) |
-| 2.3 | All MEDIUM findings either fixed or explicitly accepted in writing | **PARTIAL** — SEC-012/014 **fixes prepared as unapplied migrations** (awaiting authorization, `SECURITY_REMEDIATION_PLAN.md` §8); `AR-*` accepted risks documented but not owner-signed |
+| 2.2 | Verified full backup + restore rehearsal | **RESOLVED (2026-10-19, session 13)** — dump + `pg_restore` exit 0 + 19/19 parity recorded (`SAFE_BACKUP_AND_RESTORE_RUNBOOK.md`) |
+| 2.3 | All MEDIUM findings either fixed or explicitly accepted in writing | **PARTIAL** — SEC-012/014 **applied + verified (session 13)**; `AR-*` accepted risks documented but not owner-signed |
 | 2.4 | `track-order` handler auth reviewed | **SOURCE REVIEWED (PASS)** — deployed-revision check pending via `B-04` (`B-05`) |
 | 2.5 | Edge-function repo/remote drift reconciled | **PENDING** (`B-04`) |
 
@@ -74,7 +81,7 @@ Adds to Gate 2:
 
 ## 2. What would flips each gate (concrete, minimal evidence)
 
-1. `B-01` closed: dump hash + `pg_restore` exit 0 + parity counts recorded in
+1. ~~`B-01` closed~~ **DONE (2026-10-19, session 13)**: dump hash + `pg_restore` exit 0 + parity counts recorded in
    `SAFE_BACKUP_AND_RESTORE_RUNBOOK.md` appendix.
 2. `B-02` closed: journey matrix updated from NOT RUN to executed results on a scratch instance.
 3. `B-03`/`B-04`/`B-05` closed or formally accepted in writing by the product owner (record the

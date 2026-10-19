@@ -170,3 +170,41 @@ unapplied and re-run it — harmless (idempotent `CREATE OR REPLACE`; ACL re-ass
 no-op). Prepared-but-unapplied migration files are now effectively **four**: `20261018120000`,
 `20261018120100`, `20261019120000`, `20261019130000` (plus the idempotent `20261019140000`
 re-run). Tracked as blocker `B-06` — now RESOLVED in `REMAINING_BLOCKERS_AND_RISKS.md`.
+
+## 9. Session-13 addendum — direct-production apply + canonical-version reconciliation (2026-10-19)
+
+Session 13 operated under the operator's **direct production completion** authorization
+(staging provisioning removed as a prerequisite; no Git/Vercel deploy). Five repository
+migrations plus two SEC-014 follow-up steps were applied to production via MCP
+`apply_migration`, each after a transactional DO-block dry run. As in session 12, the
+management API records rows under **apply time**, so the repository file versions did not
+appear in remote history. This section records the final mapping and the reconciliation.
+
+| Repository file | Remote apply-time version | Post-apply verification | Rollback evidence |
+|---|---|---|---|
+| `20261018120000_sec012_coupon_read_scoping.sql` | `20261019194843` | `coupons`/`coupon_batches` anon + authenticated enumeration policies dropped; 3 manager/admin policies retained | `docs/evidence/session-13/ROLLBACK_sec012_policies.sql` |
+| `20261018120100_sec014_anon_least_privilege.sql` | `20261019194854` | anon reduced to exactly 12 SELECT-only objects and 0 sequence privileges **in `public`** (only the platform `realtime.subscription_id_seq` remains, outside app scope); orders/profiles/notifications/prescriptions/coupons/coupon_batches/return_requests fail closed `42501` | `docs/evidence/session-13/ROLLBACK_sec014_anon_grants.sql` |
+| `20261019120500_sec014_followup_anon_read_dependencies.sql` (new file) | `20261019194951` + `20261019195041` | anonymous storefront paths re-verified after the revoke: `available_inventory` / `inventory_state` and `search_effective_products` / `search_synonyms` reads succeed | idempotent GRANTs (no rollback needed) |
+| `20261019120000_branch_scoped_inventory_phase1.sql` | `20261019195201` | 2 columns + FKs + indexes + triggers + 3 functions; `branch_inventory_summary()` denies anon/customer, returns 6 branch rows for admin; trigger stamping verified via rolled-back inserts | `docs/evidence/session-13/ROLLBACK_branch_scoped_inventory_phase1.sql` |
+| `20261019130000_capture_commit_inventory_ddl.sql` | `20261019195300` | definition md5 unchanged `ccd27efd86e03cc1888a462fd46033cd` (2,796 chars); ACLs unchanged (`anon_exec=f auth_exec=t`) | none (no-op re-assertion) |
+| `20261019140000_repair_return_eligibility_body_drift.sql` | `20261019091555` (session 12) | session-12 verification stands (md5 `a4a9f40fc431ba8c3af033f9da332582`) | `docs/evidence/session-12-b06/ROLLBACK_get_return_eligibility_pre_repair.sql` |
+
+Reconciliation: `supabase/migrations/20261019210000_reconcile_session13_applied_versions.sql`
+was applied via MCP (`name=reconcile_session13_applied_versions`, remote row
+`version=20261019204031`). It forwards the exact `statements` already recorded for each
+apply-time row into canonical rows keyed by the repository version
+(`20261018120000`, `20261018120100`, `20261019120000`, `20261019120500`, `20261019130000`,
+`20261019140000`) using `on conflict (version) do nothing`. Post-apply check confirmed all
+six canonical rows exist (the follow-up row carries both applied GRANT statements) while
+the apply-time rows remain as the audit trail. The previously "prepared-but-unapplied"
+count for these files is now **zero**; `supabase db push` will skip them, and a manual
+re-run is idempotent in any case.
+
+One new area was found to be outside the reach of migration bookkeeping and remains
+**platform-blocked**: new Edge Function deployments (see `SESSION_13_EXECUTION_REPORT.md`
+§"Edge functions") — every new artifact for `cancel-order` (v5–v8) boots an isolate but
+never executes the handler, killed at wall clock with ~5 ms CPU, and the pre-existing
+`process-return` (last deployed 2026-10-17) shows the identical signature. All older
+deployments answer in ≤1.3 s. This requires Supabase-side investigation; it is recorded in
+`REMAINING_BLOCKERS_AND_RISKS.md`.
+

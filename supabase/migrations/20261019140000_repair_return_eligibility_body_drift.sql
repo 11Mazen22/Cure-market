@@ -1,7 +1,9 @@
 -- =============================================================================
 -- 20261019140000_repair_return_eligibility_body_drift.sql
 -- =============================================================================
--- STATUS: PREPARED — NOT APPLIED. Found during session 11 live verification.
+-- STATUS: APPLIED to production 2026-10-19 (session 13, direct authorized
+-- apply) as remote version 20261019091555; canonical row 20261019140000 was
+-- reconciled by 20261019210000_reconcile_session13_applied_versions.sql.
 --
 -- DEFECT (verified live 2026-10-19, read-only probe):
 --   public.get_return_eligibility(uuid) still executes its PRE-FIX body (from

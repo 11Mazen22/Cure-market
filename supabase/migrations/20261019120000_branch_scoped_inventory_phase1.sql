@@ -1,11 +1,11 @@
 -- =============================================================================
 -- branch_scoped_inventory_phase1.sql — Phase 1: branch attribution & reporting
 -- =============================================================================
--- STATUS: PREPARED — NOT APPLIED. Do not push to any project until:
---   * the SEC-012/SEC-014 review outcome is decided by the operator,
---   * staging exists (B-02) and this file was exercised there with
---     supabase/tests/branch_scoped_inventory_staging.sql passing,
---   * explicit operator approval for the live apply.
+-- STATUS: APPLIED to production 2026-10-19 (session 13, direct authorized
+-- apply) as remote version 20261019195201; canonical row 20261019120000 was
+-- reconciled by 20261019210000_reconcile_session13_applied_versions.sql.
+-- Staging rehearsal (B-02) was bypassed under the session 13 direct-production
+-- authorization; rollback: docs/evidence/session-13/ROLLBACK_branch_scoped_inventory_phase1.sql.
 --
 -- WHY ADDITIVE TRIGGERS, NOT FUNCTION REWRITES: `commit_inventory` and several
 -- sibling inventory RPCs have no ROOT repo-side definition (remote-only drift,

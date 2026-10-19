@@ -1,9 +1,30 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+// Deployment note: this function is deployed as raw source (MCP/dashboard), which is
+// NOT pre-bundled. A remote module graph (e.g. https://esm.sh/@supabase/supabase-js)
+// is therefore fetched at isolate boot, and that fetch hangs in this project's edge
+// runtime (requests never complete; isolate is killed at WallClockTime). This revision
+// keeps the previous @supabase/supabase-js behavior using global fetch only:
+//   1. GET  /auth/v1/user                (equivalent of auth.getUser())
+//   2. POST /rest/v1/rpc/execute_order_cancellation as the caller (auth.uid() intact)
+// See docs/SESSION_13_EXECUTION_REPORT.md for the evidence.
 
 const corsHeaders = {
   "Access-Control-Allow-Origin":  "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+function authHeaders(req: Request) {
+  return {
+    apikey: Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+    Authorization: req.headers.get("Authorization") ?? "",
+  };
+}
 
 export default async function handler(req: Request) {
   if (req.method === "OPTIONS") {
@@ -11,28 +32,25 @@ export default async function handler(req: Request) {
   }
 
   try {
-    const supabaseClient = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
-      {
-        global: { headers: { Authorization: req.headers.get("Authorization")! } },
-      }
-    );
+    const supabaseUrl = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
+    const headers = authHeaders(req);
 
-    const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
-    if (userError || !user) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), { 
-        status: 401, 
-        headers: { ...corsHeaders, "Content-Type": "application/json" } 
-      });
+    // Equivalent of supabase-js auth.getUser(); any error/absent user -> 401.
+    let user: { id?: string } | null = null;
+    try {
+      const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, { headers });
+      user = userRes.ok ? await userRes.json().catch(() => null) : null;
+    } catch (error) {
+      console.error("Auth lookup failed:", error);
+      user = null;
+    }
+    if (!user?.id) {
+      return json({ error: "Unauthorized" }, 401);
     }
 
     const { orderId, reason, note, idempotencyKey } = await req.json();
     if (!orderId || !reason) {
-      return new Response(JSON.stringify({ error: "Missing orderId or reason" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" }
-      });
+      return json({ error: "Missing orderId or reason" }, 400);
     }
 
     // Stable per (order, user) — no timestamp. A caller that doesn't supply
@@ -48,31 +66,37 @@ export default async function handler(req: Request) {
     // for an already-cancelled order needs to be told apart from a retry.
     const idemKey = idempotencyKey || `cancel-${orderId}-${user.id}`;
 
-    // Note: We MUST use the authenticated client to execute the RPC so that auth.uid() resolves correctly!
-    const { data: cancelData, error: cancelError } = await supabaseClient.rpc("execute_order_cancellation", {
-      p_order_id: orderId,
-      p_reason_code: reason,
-      p_note: note || "",
-      p_idempotency_key: idemKey
+    // Must run as the caller so auth.uid() resolves inside the SECURITY DEFINER RPC.
+    const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/execute_order_cancellation`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        p_order_id: orderId,
+        p_reason_code: reason,
+        p_note: note || "",
+        p_idempotency_key: idemKey,
+      }),
     });
 
-    if (cancelError) {
-      console.error("Cancellation failed:", cancelError);
-      return new Response(JSON.stringify({ error: cancelError.message }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" }
-      });
+    const rpcText = await rpcRes.text();
+    let cancelData: unknown = null;
+    try {
+      cancelData = rpcText ? JSON.parse(rpcText) : null;
+    } catch {
+      cancelData = rpcText;
     }
 
-    return new Response(JSON.stringify({ success: true, data: cancelData }), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" }
-    });
+    if (!rpcRes.ok) {
+      const message =
+        (cancelData as { message?: string } | null)?.message ||
+        (typeof cancelData === "string" && cancelData ? cancelData : "Cancellation failed");
+      console.error("Cancellation failed:", rpcRes.status, message);
+      return json({ error: message }, 400);
+    }
+
+    return json({ success: true, data: cancelData });
   } catch (error: any) {
     console.error("Unhandled error:", error);
-    return new Response(JSON.stringify({ error: error.message || "Internal Server Error" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" }
-    });
+    return json({ error: error?.message || "Internal Server Error" }, 500);
   }
 }

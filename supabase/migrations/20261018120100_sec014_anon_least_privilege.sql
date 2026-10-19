@@ -54,7 +54,10 @@
 -- Anything else anon could previously reach through PostgREST (if a policy
 -- ever allowed it) now fails closed with `permission denied`.
 --
--- STATUS: NOT APPLIED — requires operator authorization (blocker B-03).
+-- STATUS: APPLIED to production 2026-10-19 (session 13, direct authorized
+-- apply) as remote version 20261019194854; canonical row 20261018120100 was
+-- reconciled by 20261019210000_reconcile_session13_applied_versions.sql.
+-- Rollback: docs/evidence/session-13/ROLLBACK_sec014_anon_grants.sql.
 -- No data is modified. Review + post-apply verification: docs/SECURITY_REMEDIATION_PLAN.md §4.
 -- =============================================================================
 
