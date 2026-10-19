@@ -72,21 +72,37 @@ transaction simulations for write-heavy flows (UJ-06, UJ-09, UJ-15, UJ-16, cance
 | `UJ-18` | unchanged; gate-closed by design | **BLOCKED** |
 | `UJ-19` | dump hash, restore rehearsal, storage archive 22/22 re-verified | **RESOLVED** |
 
-**Production aggregate (UJ-01…17):** 10 PASS at the stated layer · 5 PARTIAL (DB/RPC verified, HTTP
-end-to-end blocked by notification fan-out or missing fixtures) · 2 NOT TESTED (UI-only). Additionally
-UJ-18 is BLOCKED by design and UJ-19 is RESOLVED. **Not 17/17.**
+**Production aggregate (UJ-01..17):** **11 PASS** at the stated layer - 4 PARTIAL (DB/RPC or contract verified, HTTP happy path staged) - 2 NOT TESTED (UI-only). Additionally UJ-18 is BLOCKED by design and UJ-19 is RESOLVED. **Not 17/17.**
+
+## 2b. Session-15 production execution results (2026-10-20)
+
+Session 15 resolved the runtime blocker and the tracking contract drift. Only the rows that
+changed (or whose evidence changed) are listed; everything else in section 2a stands.
+
+| ID | Session-15 result | Status |
+| :--- | :--- | :--- |
+| `UJ-08` | Hardened `track-order` v16 deployed: no auth **401**, short token **401**, well-formed invalid token **404**, malformed JSON **400**, OPTIONS **200**; guest QR **200** with `destination:{}` and no driver/location/token; owner **200** with full tracking. `verify_jwt=false` preserved for guest QR. Regression suite **14/14**. | **PASS** |
+| `UJ-09` | `process-return` v11 now executes (403 `Forbidden`, 400 `Invalid action`, OPTIONS 200); return RPC lifecycle was verified session 14. Full staff approve -> refund HTTP lifecycle still needs a delivered-order fixture. | **PARTIAL** (unchanged tier; runtime no longer blocks it) |
+| `UJ-06` | Unchanged: negatives + DB chain verified; checkout HTTP happy path still staging-only (notification fan-out). | **PARTIAL** |
+| `UJ-15` | Unchanged: driver RPC lifecycle verified; persistent HTTP fixture needs staging. | **PARTIAL** |
+| `UJ-16` | Unchanged: broadcast authorization + DB fan-out verified; HTTP fan-out needs staging. | **PARTIAL** |
+| `UJ-17` | White-label gate plus new edge-handler registration guard pass. | **PASS (gate)** |
+
+**Session-15 production aggregate (UJ-01..17):** **11 PASS** - **4 PARTIAL** - **2 NOT TESTED**.
+UJ-18 remains BLOCKED by design; UJ-19 remains RESOLVED. **Not 17/17** - staging is still the
+gating item.
 
 ## 2. Aggregate view
 
 | Dimension | Formal staging harness | Session-14 production verification |
 | :--- | :--- | :--- |
-| Journeys PASS | **0** (the harness itself is verified but not executed against production) | **10** at the stated layer (API/auth/authz/gate + controlled UJ-10/UJ-11) — see §2a |
-| Journeys PARTIAL | **0** | **5** (UJ-06/08/09/15/16 DB or contract layer; HTTP happy path staged) |
+| Journeys PASS | **0** (the harness itself is verified but not executed against production) | **11** at the stated layer (API/auth/authz/gate + controlled UJ-10/UJ-11 + UJ-08 tracking) — see §2a–§2b |
+| Journeys PARTIAL | **0** | **4** (UJ-06/09/15/16 DB or contract layer; HTTP happy path staged) |
 | Journeys NOT TESTED | 17 | **2** UI-only (UJ-05, UJ-07) |
 | Journeys BLOCKED | 0 | **1** by design (UJ-18) |
 | Journeys RESOLVED | — | UJ-19 (backup/restore, re-verified) |
 | Journeys FAIL (executed, broken) | **0** | **0** — no failed journey that was actually executed in a safe tier |
-| Journeys with an open security/business finding | — | `B-07` (platform artifact boot) keeps `cancel-order`/`process-return` non-serving and blocks the hardened `track-order` deploy; `UJ-16` notification fan-out is verified only at DB layer; `UJ-18` remains gate-closed until staging |
+| Journeys with an open security/business finding | — | `B-02` (no staging) keeps the full 17-journey suite and mutation-heavy workflows unproven; `B-07` is **resolved** (runtime handler registration, Session 15) and the deployed `track-order` revision now matches the hardened repo contract. `UJ-18` remains gate-closed until staging + written approval. |
 
 ## 3. Release-gate implications
 

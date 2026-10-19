@@ -25,6 +25,12 @@ completed this session is in `docs/SESSION_14_EXECUTION_REPORT.md`.
 
 ## 2. `B-07` — Edge Function platform blocker (P0)
 
+> **RESOLVED in Session 15 (2026-10-20).** Root cause was runtime handler registration, not a
+> platform outage: new builds require `Deno.serve`; bare `export default` handlers never run.
+> `cancel-order` v10, `process-return` v11, and `track-order` v16 are deployed and serving with
+> handler-level proof. No support ticket is required. See
+> `SESSION_15_EXECUTION_REPORT.md` and `SESSION_15_BLOCKERS_AND_REQUIRED_ACTIONS.md`.
+
 ### Status
 
 **Confirmed platform-side. Not fixable from this workspace.** New artifacts are marked `ACTIVE` but

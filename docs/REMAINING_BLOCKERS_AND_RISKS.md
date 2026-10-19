@@ -249,7 +249,7 @@ provisioning removed as a prerequisite; Git push and Vercel/Git deploys stayed o
   `CRITICAL_USER_JOURNEY_MATRIX.md` and `SESSION_13_EXECUTION_REPORT.md`); the formal
   17-journey harness remains staging-only (`B-02`).
 
-### `B-07` (NEW) — Edge Function deployment pipeline cannot serve newly built artifacts (platform)
+### `B-07` (NEW) - Edge Function deployment pipeline cannot serve newly built artifacts (platform) — **RESOLVED session 15 (runtime handler contract, not platform outage)**
 
 - **Severity:** HIGH (availability of any future function change; `cancel-order` and
   `process-return` currently non-serving in production).
@@ -320,3 +320,52 @@ provisioning removed as a prerequisite; Git push and Vercel/Git deploys stayed o
   storage artifacts 22/22; production build PASS.
 - **Git:** local commit only; remote `main` remains `d3eaeab`. Release status unchanged:
   `NOT READY — BLOCKERS REMAIN`.
+
+## 9. Session-15 addendum - runtime recovery and tracking contract (2026-10-20)
+
+### `B-07` - **RESOLVED** (root cause corrected)
+
+- **Corrected root cause:** the current Edge Runtime only dispatches requests to an explicitly
+  registered handler (`Deno.serve` / std `serve`). A bare `export default` handler boots the
+  isolate but is never invoked; requests die at the ~150 s wall clock (504). This is an
+  application-compatibility regression for newly built artifacts, **not** a platform outage
+  and not an MCP-specific upload defect. Pre-October artifacts that use default exports still
+  serve on their legacy runtime isolates.
+- **Proof (paired canaries, same infrastructure):** default-export canaries (`session14-canary`,
+  `session15-default-canary`) booted in 17-32 ms but timed out; `Deno.serve` canary and
+  default+`Deno.serve` canary returned **HTTP 200 in ~0.7 s** with handler logs.
+- **Fix:** `cancel-order` v10 and `process-return` v11 now call `Deno.serve(handler)`;
+  `track-order` v16 was already compliant. `cancel-order` authenticated probe -> 400
+  `order_not_found`; `process-return` -> 403 `Forbidden` / 400 `Invalid action`; handler logs
+  confirm execution. All previously serving functions remain healthy (0.26-0.40 s).
+- **Prevention:** new `scripts/check-edge-handlers.mjs` runs in `npm run lint`; it fails any
+  function entrypoint that relies on a default export without registering a server. All 14
+  entrypoints pass.
+- **Cleanup:** four diagnostic canaries deleted (verified 404).
+- **Support ticket:** no ticket reference exists; none submitted by this agent. A ticket is not
+  required to unblock the application; the optional upstream note is in
+  `SESSION_15_BLOCKERS_AND_REQUIRED_ACTIONS.md` section 7.
+
+### `track-order` deployed-revision drift - **RESOLVED**
+
+- Deployed v16 is the hardened repo revision and preserves `verify_jwt=false` for guest QR.
+- Live contract: no auth **401**, short token **401**, well-formed invalid token **404**,
+  malformed JSON **400**, OPTIONS **200**, guest QR **200** (`destination:{}`, no driver/
+  location/token, `access_scope:guest_status`), owner **200** with full tracking.
+- `track-order` regression suite **14/14 PASS**; no order data/existence oracle disclosed.
+
+### Other changes
+
+- `process-return` now maps authorization failures to **403** and invalid actions to **400**
+  instead of returning 500.
+- **No database/schema/RLS changes** this session; the session-14 catalog repair stands.
+- Journeys: **11 PASS / 4 PARTIAL / 2 NOT TESTED** within UJ-01..17 (UJ-08 is now PASS; UJ-09
+  remains PARTIAL until the full staff refund lifecycle runs on staging). UJ-18 remains
+  BLOCKED by design; UJ-19 RESOLVED.
+- Battery (this session): lint/typecheck/edge-guard/secrets/white-label PASS; web 16/16;
+  domain 15/15; AI gateway 117/117; `track-order` 14/14; harness selftest 17/17; build PASS.
+- `B-02` remains the gating item: no staging project exists (only production and the unrelated
+  `supabase-red-garden`); branch list shows only `main` with `MIGRATIONS_FAILED`. The exact
+  one-step operator action is in `SESSION_15_BLOCKERS_AND_REQUIRED_ACTIONS.md` section 3.
+- Git: local commit only; remote `main` remains `d3eaeab`. Release status unchanged:
+  `NOT READY - BLOCKERS REMAIN`.

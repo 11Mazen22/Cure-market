@@ -16,7 +16,7 @@
     "build": "npm run build --workspace @pharmacy/shopper-web",
     "preview": "npm run preview --workspace @pharmacy/shopper-web",
     "typecheck": "tsc -p apps/shopper-web/tsconfig.json --noEmit",
-    "lint": "npm run typecheck && node scripts/check-no-console.mjs && node scripts/check-no-secrets.mjs && node scripts/check-white-label.mjs",
+    "lint": "npm run typecheck && node scripts/check-no-console.mjs && node scripts/check-edge-handlers.mjs && node scripts/check-no-secrets.mjs && node scripts/check-white-label.mjs",
     "scan:secrets": "node scripts/check-no-secrets.mjs",
     "test:ai-gateway": "node --test \"supabase/functions/ai-gateway/tests/*.test.ts\"",
     "test:domain-prescriptions": "node --test \"packages/domain-prescriptions/tests/*.test.ts\"",

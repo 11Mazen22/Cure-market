@@ -36,8 +36,13 @@ safe tiers — 10 PASS, 5 PARTIAL (DB/RPC or contract), 2 NOT TESTED (UI), plus 
 design and UJ-19 RESOLVED — **not 17/17**; controlled UJ-10/UJ-11 end-to-end passes; synthetic
 fixtures fully removed;
 full battery green; deployed `track-order` found to be an older revision, no data disclosed;
-**no gate upgrade** — `B-02`/`R-10`/`B-07` still open)
-**Decision:** **ALL GATES DENIED — overall status `NOT READY — BLOCKERS REMAIN`**
+**no gate upgrade** — `B-02`/`R-10`/`B-07` still open) · re-affirmed session 15 2026-10-20
+(`B-07` **root cause corrected and resolved**: new Edge Runtime builds require explicit
+`Deno.serve`; `cancel-order` v10, `process-return` v11, `track-order` v16 serving with
+handler-level proof + lint guard; `track-order` contract drift resolved (401/404/400, guest
+status-only, owner full); UJ-08 PASS; 11/4/2 journey aggregate; canaries deleted; no database
+changes; **no gate upgrade** — `B-02` staging and `R-10` housekeeping remain)
+**Decision:** **ALL GATES DENIED - overall status `NOT READY - BLOCKERS REMAIN`** (re-affirmed session 15: `B-07` resolved via explicit `Deno.serve` registration + lint guard; `track-order` drift resolved; UJ-08 PASS, 11/4/2 journey aggregate; **no gate upgrade** — `B-02` staging and `R-10` operator housekeeping remain)
 **Rule:** a gate may be granted only when every prerequisite row below shows Verified evidence
 referenced in this docs set. No gate is granted on the basis of prior self-reported claims alone
 (see `FINAL_INDEPENDENT_AUDIT.md` §3 for claims that proved inaccurate).

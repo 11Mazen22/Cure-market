@@ -210,3 +210,20 @@ this closing gate text is retained for history only.
   capability and no dynamic SQL.
 - **Anon privilege state re-verified:** still 12 SELECT-only objects in `public`, 0 non-SELECT
   (SEC-014 standing). Coupon policies still staff-only (SEC-012 standing).
+
+## 10. Session-15 addendum - edge runtime and tracking authorization (2026-10-20)
+
+- **`track-order` deployed revision now matches the hardened repo source (v16).** The live
+  contract was verified: no auth / short token **401**, well-formed invalid token **404**,
+  malformed JSON **400**, OPTIONS **200**, guest QR **200 status-only** (`destination:{}`, no
+  driver/location/token, `access_scope:"guest_status"`), owner **200 full tracking**.
+  `verify_jwt=false` is intentional and documented: the handler performs its own owner/QR
+  authorization. No data or existence oracle was observed.
+- **`B-07` runtime fix:** `cancel-order` v10 and `process-return` v11 now register
+  `Deno.serve(handler)`; a bare default export is no longer sufficient for new artifacts.
+  `scripts/check-edge-handlers.mjs` runs in `npm run lint` to prevent regressions. No
+  authorization or JWT setting was weakened.
+- **`process-return` error mapping:** authorization failures now return **403**, invalid
+  actions **400**, instead of a misleading 500. No write behavior changed.
+- **No database, RLS, grant, or secret changes** this session. The session-14 anon catalog
+  repair and the `AR-01` accepted-risk posture remain in force.

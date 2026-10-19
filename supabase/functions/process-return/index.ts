@@ -157,9 +157,18 @@ export default async function handler(req: Request) {
 
   } catch (error: any) {
     console.error("Error processing return:", error);
-    return new Response(JSON.stringify({ error: error.message || "Internal server error" }), {
-      status: 500,
+    const message = error?.message || "Internal server error";
+    // Authorization and input-contract failures are client errors, not 500s.
+    const status = message === "Forbidden" ? 403 : message === "Invalid action" ? 400 : 500;
+    return new Response(JSON.stringify({ error: message }), {
+      status,
       headers: { ...corsHeaders, "Content-Type": "application/json" }
     });
   }
 }
+
+// B-07 fix: the current Edge Runtime only invokes explicitly registered
+// handlers for newly built artifacts. A bare default export boots the isolate
+// but never dispatches requests. Keep the default export for compatibility
+// with existing tooling/tests and register the handler explicitly.
+Deno.serve(handler);

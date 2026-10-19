@@ -100,3 +100,9 @@ export default async function handler(req: Request) {
     return json({ error: error?.message || "Internal Server Error" }, 500);
   }
 }
+
+// B-07 fix: the current Edge Runtime only invokes explicitly registered
+// handlers for newly built artifacts. A bare default export boots the isolate
+// but never dispatches requests. Keep the default export for compatibility
+// with existing tooling/tests and register the handler explicitly.
+Deno.serve(handler);

@@ -224,3 +224,15 @@ Notes:
   as `20261019214920` (same convention as the session-13 applies in §9).
 - No Edge Function deployment was made this session (`B-07`); all other runtime changes are
   database-side and immediately effective.
+
+## 11. Session-15 addendum - no database migration (2026-10-20)
+
+- **No schema, RPC, RLS, policy, grant, or data changes** were applied this session.
+- The latest remote migration remains **`20261019214920`**
+  (`fix_get_catalog_light_storefront_contract`); the repository file remains
+  `20261019220000_fix_get_catalog_light_storefront_contract.sql`.
+- Changes were runtime-only Edge Function deployments:
+  `cancel-order` v10, `process-return` v11, `track-order` v16. These are not
+  migration-managed and require no reconciliation row.
+- Probe artifacts (synthetic users, orders, sessions) were deleted; no database residue
+  remains.

@@ -119,6 +119,19 @@ AI gateway 117/117, track-order 14/14, drift 16/16, backup artifacts 22/22, buil
 status unchanged: **`NOT READY — BLOCKERS REMAIN`**. Evidence:
 `SESSION_14_EXECUTION_REPORT.md` + `SESSION_14_BLOCKERS_AND_REQUIRED_ACTIONS.md`.
 
+**Session 15 (2026-10-20) headline:** the **`B-07` root cause was corrected and resolved** — new
+Edge Runtime builds only dispatch explicitly registered handlers (`Deno.serve`/std `serve`); a
+bare `export default` boots but never runs. Paired canaries proved it (default export hung;
+`Deno.serve` 200 in ~0.7 s). `cancel-order` v10 and `process-return` v11 now register
+`Deno.serve` and execute (400 `order_not_found`; 403/400 on the return API); `track-order` v16
+is the hardened repo revision with the approved contract (401/404/400; guest QR status-only;
+owner full tracking). A new lint guard (`scripts/check-edge-handlers.mjs`) prevents
+default-export-only entrypoints. Four diagnostic canaries deleted (404). No database/schema
+changes. Journeys now **11 PASS / 4 PARTIAL / 2 NOT TESTED** within UJ-01…17 (UJ-08 PASS);
+the formal suite still requires staging (`B-02`). Release status unchanged:
+**`NOT READY — BLOCKERS REMAIN`**. Evidence: `SESSION_15_EXECUTION_REPORT.md` +
+`SESSION_15_BLOCKERS_AND_REQUIRED_ACTIONS.md`.
+
 ---
 
 ## 1. Executive summary
@@ -245,11 +258,10 @@ concurrent-install race was detected and terminated before it could corrupt `nod
 
 ## 4. Blockers keeping the status at NOT READY
 
-1. `B-07` — **platform blocker:** new Edge Function artifacts never initialise (**HIGH**; needs Supabase support + operator redeploy)
-2. `B-02` — no staging environment → no formal end-to-end journeys (**HIGH**)
-3. `B-04` residual — deployed `track-order` is older than the repo revision (404 vs 401; no data disclosed); redeploy blocked by `B-07`
-4. `R-10`/`SEC-019` — operator-side repository/history/credential housekeeping (**MEDIUM**)
-5. **Resolved:** `B-01` (session 13), `B-03` (session 13), `B-06` (session 12, re-verified session 14), `R-01` (session 8); `B-05` source/test evidence complete (runtime pending staging).
+1. `B-02` — no staging environment → no formal end-to-end journeys (**HIGH**)
+2. `R-10`/`SEC-019` — operator-side repository/history/credential housekeeping (**MEDIUM**)
+3. `UJ-18` reset — gate-closed until staging rehearsal + written approval
+4. **Resolved:** `B-07` (session 15 — runtime handler registration; `cancel-order` v10, `process-return` v11, `track-order` v16 all serving), `B-01` (session 13), `B-03` (session 13), `B-06` (session 12, re-verified session 14), `R-01` (session 8). `B-05` deployed-revision behavior now verified live; `B-04` `track-order` drift resolved (remaining local-ahead drift on `create-order`/`sms` is documented, non-blocking).
 
 Session-5 addendum: the original reset seed script is **stale** (legacy schema — see
 `RESET_DATA_MANIFEST.md` §4); superseded by the reconciled manifest + prepared gated v2 script
@@ -260,7 +272,7 @@ Full detail, severities, owners: `REMAINING_BLOCKERS_AND_RISKS.md`.
 ## 5. Gate decisions
 
 All gates **DENIED** with per-prerequisite evidence: `COMMERCIAL_RELEASE_GATE.md`.
-Nearest realistic next step: close `B-01` → provision staging → replay journeys → re-evaluate
+Nearest realistic next step: provision staging (`B-02`) → replay journeys → re-evaluate
 "READY FOR CONTROLLED DEMO".
 
 ## 6. Required documentation index (all present in `docs/`)

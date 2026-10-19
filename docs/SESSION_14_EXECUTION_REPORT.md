@@ -82,6 +82,13 @@ canary built 2026-10-20 is also bad.
 
 ### 3.4 Conclusion
 
+> **Correction (Session 15, 2026-10-20):** this conclusion was incomplete. The failure was an
+> **application-compatibility regression in the new Edge Runtime**, not a platform outage and
+> not specific to the MCP upload path. New artifacts only dispatch requests to an explicitly
+> registered handler (`Deno.serve`/std `serve`); a bare `export default` boots but never runs.
+> Paired canaries proved it. `cancel-order` v10, `process-return` v11, and `track-order` v16 now
+> register `Deno.serve` and serve. See `SESSION_15_EXECUTION_REPORT.md`.
+
 `B-07` is a **platform control-plane / artifact-runtime regression**: newly built artifacts are marked
 `ACTIVE` but never reach the user handler. Correction requires Supabase support (project
 `gntpxffonjvnvadjclpl`, region `eu-central-2`) and an operator-side deploy path. This workspace cannot
