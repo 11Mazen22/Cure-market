@@ -149,3 +149,24 @@ file (deployed definition drifted from / was never replaced by the migration). R
 query). Tracked as blocker `B-06` in `REMAINING_BLOCKERS_AND_RISKS.md`. The count of prepared-but-
 unapplied migrations is therefore **five**: `20261018120000`, `20261018120100`, `20261019120000`,
 `20261019130000`, `20261019140000`.
+
+## 8. Session-12 addendum — `B-06` repair APPLIED + verified (2026-10-19)
+
+The repair migration `supabase/migrations/20261019140000_repair_return_eligibility_body_drift.sql`
+was applied to the production project with operator authorization (MCP `apply_migration`,
+`name=repair_return_eligibility_body_drift`). Remote history now records the repair as
+`version=20261019091555` (MCP-generated version row). Post-apply read-only verification
+passed: `pg_get_functiondef` md5 `a4a9f40fc431ba8c3af033f9da332582` (3,191 chars; contains
+`auth.uid()`, `order_status_history`, `NO_RETURNABLE_ITEMS`, `PRESCRIPTION_REVIEW_REQUIRED`);
+ACL unchanged (`postgres`/`authenticated`/`service_role` only); service-role call returns
+`UNAUTHORIZED`; an authenticated-owner call on a real delivered order returns structured JSON
+(no `42703`); cross-user access returns `ORDER_NOT_FOUND`. The captured live pre-repair body
+(md5 `39c8d3b14facce9d0ec725c8f8a92d1e`, 2,471 chars) is preserved byte-exact as an executable
+rollback in `docs/evidence/session-12-b06/ROLLBACK_get_return_eligibility_pre_repair.sql`.
+
+Consequences for migration bookkeeping: the local file `20261019140000_…` is still NOT in
+remote history under its own version, so a future `supabase db push` will treat it as
+unapplied and re-run it — harmless (idempotent `CREATE OR REPLACE`; ACL re-assertion is a
+no-op). Prepared-but-unapplied migration files are now effectively **four**: `20261018120000`,
+`20261018120100`, `20261019120000`, `20261019130000` (plus the idempotent `20261019140000`
+re-run). Tracked as blocker `B-06` — now RESOLVED in `REMAINING_BLOCKERS_AND_RISKS.md`.

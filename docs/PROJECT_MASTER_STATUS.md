@@ -65,6 +65,23 @@ recorded as applied; repair migration `20261019140000` prepared (unapplied). `B-
 (fixture-backed UJ-09/11/15 + `--selftest` 17/17). `R-10`: legacy-repo secret scanning is disabled
 (pre-deletion scan impossible). Evidence: `SESSION_11_EXECUTION_REPORT.md`.
 
+**Session 12 (2026-10-19) headline:** `B-06` **RESOLVED** — the returns repair was applied to
+production with operator authorization via MCP (`apply_migration`; remote history row
+`20261019091555`) and verified read-only post-apply (no `42703`; service-role `UNAUTHORIZED`;
+authenticated-owner probe returns structured JSON; cross-user `ORDER_NOT_FOUND`; ACL
+unchanged; body md5 `a4a9f40fc431ba8c3af033f9da332582`); the byte-exact pre-repair rollback
+was captured before the change (`docs/evidence/session-12-b06/`). `B-01`: portable PostgreSQL
+17.8 installed user-space (`_tools\pgfull`) and the **entire chain executed end-to-end** on a
+local scratch cluster (baseline capture → verified `pg_dump -Fc` (548 TOC) → `pg_restore`
+0 errors → **19/19 parity PASS**); a latent PS 5.1 array-splat defect in `restore-rehearsal.ps1`
+was found by execution and fixed; `-UseEnvironmentPassword` automation added; the production
+dump now awaits only the operator's secret-file credential. The prod-dump rehearsal venue is
+staging (local scratch provably incompatible: pgvector `products.embedding`, pg_cron /
+supabase_vault config tables, pg_net). `B-02`: operator chose a new free project (pending ref
++ password file). Journeys remain **0/17**; battery all green (lint 0, strict scan 0, web
+16/16, domain 15/15, gateway 117/117, track-order 14/14, drift 16/16, backup 22/22, build 0).
+Push declined (kept local). Evidence: `SESSION_12_EXECUTION_REPORT.md`.
+
 ---
 
 ## 1. Executive summary

@@ -16,6 +16,16 @@
 > migration `20261019140000` prepared, unapplied); `R-10`: legacy-repo secret scanning found disabled;
 > journeys still **0/17** (no staging exists) → overall status unchanged.
 >
+> **Revision note (2026-10-19, session 12):** no score/gate changes. `B-06` **resolved** —
+> production repair applied with operator authorization via MCP and verified read-only
+> (service-role `UNAUTHORIZED`; authenticated-owner probe structured JSON; cross-user
+> `ORDER_NOT_FOUND`; ACL unchanged); byte-exact rollback captured. `B-01`: portable
+> PostgreSQL 17.8 installed and the full capture→dump→restore→parity chain passed end-to-end
+> on a scratch cluster (19/19 parity; PS 5.1 array-splat defect found+fixed); production dump
+> awaits the operator secret-file credential; rehearsal venue = staging. `B-02`: operator
+> chose a new free project (pending). Battery all green. Journeys still **0/17** → overall
+> status unchanged.
+>
 > **Revision note (2026-10-19, session 10):** no score/gate changes. Session-9 work recovered and
 > committed (`11207d7`); `B-05` suite 10→14; reset r5 fail-closed cron dependency guard; drift evidence
 > re-hashed 16/16; security re-scan clean (working tree + git history + built assets); B-01 dump-time

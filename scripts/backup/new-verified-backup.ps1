@@ -9,13 +9,16 @@
 #
 # Usage:
 #   powershell -File scripts/backup/new-verified-backup.ps1 -PoolerHost <host>
+#   automation: set PGPASSWORD in the session and add -UseEnvironmentPassword
+#   to skip the interactive prompt (the value is never written to disk).
 # =============================================================================
 param(
     [Parameter(Mandatory = $true)][string]$PoolerHost,
     [string]$Database = "postgres",
     [string]$DbUser = "postgres",
     [int]$Port = 5432,
-    [string]$OutRoot = "C:\Users\mazen\AppData\Local\WhiteTemplate-Backups"
+    [string]$OutRoot = "C:\Users\mazen\AppData\Local\WhiteTemplate-Backups",
+    [switch]$UseEnvironmentPassword
 )
 
 $ErrorActionPreference = "Stop"
@@ -36,19 +39,29 @@ $outDir = Join-Path $OutRoot "$stamp-live"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $dumpPath = Join-Path $outDir "gntpxffonjvnvadjclpl.dump"
 
-$secure = Read-Host -AsSecureString "Enter DB password for '$DbUser' (never written to disk)"
-$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-$plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
-[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
-$env:PGPASSWORD = $plain
-$plain = $null
+if ($UseEnvironmentPassword) {
+    if (-not $env:PGPASSWORD) {
+        Write-Host "FAIL: -UseEnvironmentPassword was set but PGPASSWORD is empty in this session." -ForegroundColor Red
+        exit 2
+    }
+    Write-Host "Using PGPASSWORD from the current session (no prompt)."
+} else {
+    $secure = Read-Host -AsSecureString "Enter DB password for '$DbUser' (never written to disk)"
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+    $env:PGPASSWORD = $plain
+    $plain = $null
+}
 
 try {
     Write-Host "Running pg_dump -> $dumpPath"
     & pg_dump -Fc --no-owner --no-privileges -h $PoolerHost -p $Port -U $DbUser -d $Database -f $dumpPath
     if ($LASTEXITCODE -ne 0) { throw "pg_dump failed with exit code $LASTEXITCODE" }
 } finally {
-    Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
+    if (-not $UseEnvironmentPassword) {
+        Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
+    }
 }
 
 $hash = (Get-FileHash $dumpPath -Algorithm SHA256).Hash.ToLower()

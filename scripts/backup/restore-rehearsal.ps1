@@ -22,7 +22,8 @@
 #   powershell -File scripts/backup/restore-rehearsal.ps1 `
 #       -BundleDir "C:\Users\mazen\AppData\Local\WhiteTemplate-Backups\20261019-120000-live" `
 #       -TargetHost localhost [-Port 5432] [-User postgres] [-Database my_scratch] `
-#       [-SkipHashCheck] [-AllowDrift]
+#       [-SkipHashCheck] [-AllowDrift] [-BaselinePath <captured-baseline.json>]
+#   automation: set PGPASSWORD and add -UseEnvironmentPassword to skip the prompt.
 #
 # EXIT: 0 = restore + parity PASS (or drift allowed); 1 = restore/parity FAIL; 2 = setup/guard error.
 # =============================================================================
@@ -33,7 +34,9 @@ param(
     [string]$User = "postgres",
     [string]$Database = "",
     [switch]$SkipHashCheck,
-    [switch]$AllowDrift
+    [switch]$AllowDrift,
+    [string]$BaselinePath = "",
+    [switch]$UseEnvironmentPassword
 )
 
 $ErrorActionPreference = "Stop"
@@ -89,11 +92,20 @@ $tocLines = (& pg_restore -l $dump.FullName | Measure-Object -Line).Lines
 if ($tocLines -lt 100) { Write-Host "FAIL: pg_restore -l returned only $tocLines entries - dump looks wrong."; exit 1 }
 Write-Host "TOC  : $tocLines entries."
 
-# 3. Single password prompt; reused by the parity step via the environment.
-$secure = Read-Host -Prompt "Password for $User@$TargetHost (never written to disk)" -AsSecureString
-$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-$env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
-[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+# 3. Single password acquisition (interactive prompt, or session PGPASSWORD with
+#    -UseEnvironmentPassword); reused by the parity step via the environment.
+if ($UseEnvironmentPassword) {
+    if (-not $env:PGPASSWORD) {
+        Write-Host "FAIL: -UseEnvironmentPassword was set but PGPASSWORD is empty in this session."
+        exit 2
+    }
+    Write-Host "Using PGPASSWORD from the current session (no prompt)."
+} else {
+    $secure = Read-Host -Prompt "Password for $User@$TargetHost (never written to disk)" -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    $env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+}
 
 $restoreExit = 1
 $parityExit = 1
@@ -121,9 +133,17 @@ try {
     if ($restoreExit -ne 0) { Write-Host "FAIL: pg_restore reported errors - inspect $errLog."; exit 1 }
 
     # 5. Parity verification against the committed baseline (same process; env password reused).
-    $parityArgs = @('-PsqlHost', $TargetHost, '-Port', "$Port", '-User', $User, '-Database', $Database, '-UseEnvironmentPassword')
-    if ($AllowDrift) { $parityArgs += '-AllowDrift' }
-    & (Join-Path $ScriptDir "verify-restore-parity.ps1") @parityArgs
+    # Hashtable splatting: PS 5.1 array splatting passes elements positionally, not as -Name/value pairs.
+    $parityParams = @{
+        PsqlHost               = $TargetHost
+        Port                   = $Port
+        User                   = $User
+        Database               = $Database
+        UseEnvironmentPassword = $true
+    }
+    if ($AllowDrift) { $parityParams['AllowDrift'] = $true }
+    if ($BaselinePath) { $parityParams['BaselinePath'] = $BaselinePath }
+    & (Join-Path $ScriptDir "verify-restore-parity.ps1") @parityParams
     $parityExit = $LASTEXITCODE
 }
 finally {
@@ -142,7 +162,7 @@ finally {
         scratch_database = $Database
         restore_exit     = $restoreExit
         parity_exit      = $parityExit
-        parity_baseline  = 'scripts/backup/restore-parity-baseline.json'
+        parity_baseline  = $(if ($BaselinePath) { $BaselinePath } else { 'scripts/backup/restore-parity-baseline.json' })
         allow_drift      = [bool]$AllowDrift
     }
     $evidencePath = Join-Path $BundleDir ("rehearsal-evidence-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".json")

@@ -64,6 +64,23 @@ An automated cryptographic audit was executed against `%LOCALAPPDATA%\WhiteTempl
 > (PS 5.1) — affected `verify-restore-parity.ps1` + `capture-parity-baseline.ps1` (defaults now
 > resolve in the body); and `new-verified-backup.ps1` contained UTF-8 em-dashes that PS 5.1
 > (ANSI file read, no BOM) turns into smart quotes, breaking the parse — it now parses clean.
+> **Session-12 update (2026-10-19):** the tooling gap is **solved and proven**. Portable
+> PostgreSQL 17.8 (EDB binaries, user-space, no admin install, no service) is installed at
+> `C:\Users\mazen\AppData\Local\WhiteTemplate-Backups\_tools\pgfull\pgsql`, and the full chain
+> was executed end-to-end on a local scratch cluster (`initdb`, `127.0.0.1:54329`):
+> `capture-parity-baseline.ps1` → `new-verified-backup.ps1` (`pg_dump -Fc`, 548 TOC entries,
+> SHA-256 recorded) → `restore-rehearsal.ps1` (`pg_restore` exit 0, 0 error lines,
+> **19/19 parity PASS**, evidence JSON written). A deliberately broken 0-byte bundle was
+> rejected fail-closed by the hash/TOC gates (observed). One latent defect was found by
+> execution and fixed: PS 5.1 array splatting passed the inner parity call positionally (now
+> hashtable splatting); `-UseEnvironmentPassword` / `-BaselinePath` were added for the operator
+> handoff flow. Remaining: the production DB password — the operator chose the secret-file
+> handoff (`_secret\prod-db-password.txt`, outside the repo, name-only handling). Rehearsal
+> venue note: the local scratch CANNOT restore the production dump (pgvector
+> `products.embedding` + HNSW index, pg_cron / supabase_vault config-dump tables, pg_net are
+> not installable from the EDB bundle) — the verified restore runs on the staging project. The
+> destructive reset gate therefore **remains CLOSED** until the production dump + verified
+> restore complete.
 
 Once the operator provides the direct `postgres` password (`PGPASSWORD`) and runs against an isolated scratch database or local Postgres instance:
 

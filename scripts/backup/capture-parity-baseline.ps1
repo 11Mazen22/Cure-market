@@ -15,6 +15,7 @@
 #   powershell -File scripts/backup/capture-parity-baseline.ps1 -PsqlHost <host> `
 #       [-Port 5432] [-User postgres] [-Database postgres] `
 #       [-OutFile scripts/backup/restore-parity-baseline-captured.json]
+#   automation: set PGPASSWORD and add -UseEnvironmentPassword to skip the prompt.
 #
 # Exit codes: 0 = baseline written; 2 = setup error (no psql / query failure).
 # The password is prompted as a SecureString and never written to disk.
@@ -24,7 +25,8 @@ param(
     [int]$Port = 5432,
     [string]$User = "postgres",
     [string]$Database = "postgres",
-    [string]$OutFile = ""
+    [string]$OutFile = "",
+    [switch]$UseEnvironmentPassword
 )
 
 $ErrorActionPreference = "Stop"
@@ -59,9 +61,17 @@ $tables = @(
     'auth.users'
 )
 
-$secure = Read-Host -Prompt "Password for $User@$PsqlHost" -AsSecureString
-$env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
-    [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+if ($UseEnvironmentPassword) {
+    if (-not $env:PGPASSWORD) {
+        Write-Host "FAIL: -UseEnvironmentPassword was set but PGPASSWORD is empty in this session."
+        exit 2
+    }
+    Write-Host "Using PGPASSWORD from the current session (no prompt)."
+} else {
+    $secure = Read-Host -Prompt "Password for $User@$PsqlHost" -AsSecureString
+    $env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
+        [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+}
 
 function Invoke-ScalarQuery([string]$Sql) {
     $rows = & psql -h $PsqlHost -p $Port -U $User -d $Database -At -q --no-psqlrc -c $Sql
@@ -125,7 +135,9 @@ union all select 'migrations', count(*)::text from supabase_migrations.schema_mi
     [IO.File]::WriteAllText($OutFile, $json, [System.Text.UTF8Encoding]::new($false))
 }
 finally {
-    Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
+    if (-not $UseEnvironmentPassword) {
+        Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
+    }
 }
 
 Write-Host "PASS: parity baseline written to $OutFile"
