@@ -26,6 +26,33 @@ outputs (SQL results + screenshots) with the reset approval record.
    script also prints a per-table deletion manifest (`reset-manifest <table> = <n>`) that must be
    captured with the approval record **before** execution.
 
+### 0b. Session-10 addendum (script r5) — cron dependency guard checks
+
+The r5 script prints a read-only **CRON DEPENDENCY REPORT** before any mutation and refuses to run
+while a business-mutating cron job is active. After a reset attempt (and before re-enabling any cron
+job), verify:
+
+```sql
+-- a) No business-mutating job active (r5 guard invariant; expected 0).
+select count(*) as active_business_jobs
+  from cron.job
+ where active
+   and jobname <> 'cleanup-completed-cron-history';
+
+-- b) Every hardcoded identity referenced by cron jobs still resolves (expected referenced = resolved).
+select count(distinct m[1]) as referenced,
+       count(distinct p.id) as resolved
+  from cron.job j
+  cross join lateral regexp_matches(j.command, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', 'g') m
+  left join public.profiles p on p.id = (m[1])::uuid
+ where j.command ~ 'request\.jwt\.claims';
+```
+
+At the 2026-10-19 audit both checks passed: 0 active business jobs; 1/1 identity resolved (the shared
+identity impersonated by `expire-stale-reservations` and `auto-dispatch-tick`). That identity is staff
+(`role=admin`, `status=Active`) and is therefore *preserved* by Block D — never delete, demote, or ban
+it without first re-pointing those jobs (`RESET_DATA_MANIFEST.md` §1.2).
+
 ---
 
 ## 1. Data checks (read-only SQL)
@@ -61,7 +88,7 @@ from unnest(array[
 | Core RPCs present | `select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('review_prescription','request_return','transition_return_status','reserve_inventory','validate_inventory','resolve_delivery_zone','set_pharmacist_branch','notify_staff_prescription_submitted','get_orders_dashboard') order by 1;` | all 9 names returned (review_prescription appears twice — both overloads) |
 | RLS still enabled | `select tablename, count(*) from pg_policies where schemaname='public' and tablename in ('orders','prescriptions','return_requests','refunds','notification_outbox') group by 1;` | policies exist on the customer/staff tables; `notification_outbox` intentionally 0 (service-role-only) |
 | Buckets intact | `select id, public from storage.buckets order by id;` | `prescriptions` (private), `product-images`, `receipts`, `noata-ai-migration-backups` — definitions unchanged |
-| Cron definitions | `select jobid, jobname, active from cron.job order by jobid;` | definitions present; `active` exactly per operator decision (do not enable silently) |
+| Cron definitions | `select jobid, jobname, active from cron.job order by jobid;` | definitions present; `active` exactly per operator decision (do not enable silently); then run the §0b dependency checks (r5) before re-enabling any job |
 | Migrations intact | `select count(*) from supabase_migrations.schema_migrations;` | unchanged from pre-reset count (158 at 2026-10-19) |
 
 ### 1.3 Storage object hygiene (separate from SQL)

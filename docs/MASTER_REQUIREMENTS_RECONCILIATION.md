@@ -31,6 +31,19 @@ via Supabase MCP plus `get_advisors`; no DDL/DML executed).
 | `B-02`/`B-03`/`R-15`/`R-16` | Staging re-verified absent; SEC-012/014 + branch staging test scaffolds; reset script r4 target fingerprint; branch test hardening. | **BLOCKED / PREPARED (unchanged)** |
 | Journeys | Runnable `STAGING_JOURNEY_RUNBOOK.md` added; **0/17 executed**. | **NOT RUN (unchanged)** |
 
+**Session-10 delta (2026-10-19, no matrix rows re-graded):**
+
+| Area | Session-10 movement | Status |
+| :--- | :--- | :--- |
+| Repo integrity (`R-01` follow-through) | Session-9 work recovered intact after the session-9 environment reset discarded the commit attempt; committed locally as `11207d7` (remote unchanged at `d3eaeab`; ahead 2; no push). `0b3d8b9` proven nonexistent. | **VERIFIED (local)** |
+| `B-05` `track-order` | Suite **10 → 14** (OPTIONS preflight, 405, malformed JSON, `order_id` validation edges); all 14 PASS. | **SOURCE + TEST COMPLETE — RUNTIME PENDING** |
+| `B-04` drift | Evidence package re-hashed **16/16 OK** via new `scripts/security/verify-drift-evidence.ps1`; matrix tally unchanged. | **REMEDIATED — VERIFICATION PENDING** |
+| `B-01` backup | New `scripts/backup/capture-parity-baseline.ps1` (dump-time counts baseline via psql; fail-closed exit 2 verified without client tools) pairs with `verify-restore-parity.ps1`. Dump/restore still blocked on this host. | **BLOCKED (unchanged)** |
+| `R-15` reset | Revision **r5**: fail-closed CRON DEPENDENCY GUARD + hardcoded-identity audit (jobs 6/7 → one admin identity, preserved by Block D; re-point before delete/demote). No gate/TRUNCATE changes. | **PREPARED (unchanged visibility)** |
+| `R-16` branch/inventory | No new code this session; branch staging test + phase-1 migration unchanged (session-9 hardening stands). | **PREPARED → staging-gated** |
+| `B-02`/`B-03`/journeys | Staging re-verified absent (single `main` branch, `MIGRATIONS_FAILED`); automation prepared: `staging-smoke.mjs` + `run-journeys.mjs` (production-ref deny guard; writes behind `--mutations`; not executed). | **BLOCKED / NOT RUN (unchanged)** |
+| Security scans | Working tree + git history + built assets clean (7 benign infos); advisors identical to baseline. | **VERIFIED (re-scan)** |
+
 **Method.** Every master-prompt requirement area was reconciled against (a) the actual repository,
 (b) the canonical docs set, and (c) all execution reports (sessions 1–4 + this session). Statuses are
 grounded in the highest evidence tier actually available; nothing is marked PASS without executable or

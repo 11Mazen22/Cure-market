@@ -109,6 +109,21 @@ async function invoke(handler, token, authorization) {
   return { status: response.status, body: await response.json(), cache: response.headers.get('cache-control') };
 }
 
+/** Raw request helper for protocol-edge tests (method, malformed body, headers). */
+async function rawInvoke(handler, { method = 'POST', authorization, rawBody, body } = {}) {
+  const headers = {};
+  if (authorization) headers.Authorization = authorization;
+  const payload = rawBody !== undefined ? rawBody : body !== undefined ? JSON.stringify(body) : undefined;
+  if (payload !== undefined) headers['Content-Type'] = 'application/json';
+  const response = await handler(new Request('https://example.test/track-order', { method, headers, body: payload }));
+  const text = await response.text();
+  let parsed = null;
+  if (text) {
+    try { parsed = JSON.parse(text); } catch { parsed = { __unparsed: text }; }
+  }
+  return { status: response.status, body: parsed, headers: response.headers };
+}
+
 test('a valid QR guest sees status only and never receives private fields', async () => {
   const { handler, selections } = createHandler();
   const result = await invoke(handler, qrToken, 'Bearer anon');
@@ -223,4 +238,43 @@ test('owner without an assigned driver pays no driver or location lookups', asyn
   assert.equal(result.body.driver, null);
   assert.equal(result.body.location, null);
   assert.deepEqual(queries, ['orders']);
+});
+
+test('OPTIONS preflight is answered with CORS headers and no body', async () => {
+  const { handler, queries } = createHandler();
+  const result = await rawInvoke(handler, { method: 'OPTIONS' });
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get('access-control-allow-origin'), '*');
+  assert.match(result.headers.get('access-control-allow-headers'), /authorization/);
+  assert.equal(result.body, null);
+  assert.deepEqual(queries, []);
+});
+
+test('non-POST methods are rejected with 405 and never touch the database', async () => {
+  const { handler, queries } = createHandler();
+  const result = await rawInvoke(handler, { method: 'GET' });
+  assert.equal(result.status, 405);
+  assert.deepEqual(result.body, { error: 'Method not allowed' });
+  assert.equal(result.headers.get('access-control-allow-origin'), '*');
+  assert.equal(result.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(queries, []);
+});
+
+test('a malformed JSON body is rejected with 400 before any auth or database work', async () => {
+  const { handler, queries } = createHandler();
+  const result = await rawInvoke(handler, { rawBody: '{"order_id":' });
+  assert.equal(result.status, 400);
+  assert.deepEqual(result.body, { error: 'Invalid JSON body' });
+  assert.deepEqual(queries, []);
+});
+
+test('missing or malformed order_id values are rejected with 400', async () => {
+  const { handler, queries } = createHandler();
+  const missing = await rawInvoke(handler, { body: {} });
+  assert.equal(missing.status, 400);
+  assert.deepEqual(missing.body, { error: 'order_id is required' });
+  const malformed = await rawInvoke(handler, { body: { order_id: 'not-a-uuid' } });
+  assert.equal(malformed.status, 400);
+  assert.deepEqual(malformed.body, { error: 'Invalid order_id' });
+  assert.deepEqual(queries, []);
 });

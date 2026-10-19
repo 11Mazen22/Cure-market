@@ -3,8 +3,11 @@
 **Status: PREPARED — NOT EXECUTED.** Execution remains gate-closed: `B-01` verified backup/restore
 rehearsal, `B-02` staging dry-run, target-environment verification, reviewed deletion manifest, and
 explicit owner approval. Script revision **r3** (2026-10-19, session 6) fixed the only two FK gaps found
-by live audit and strengthened the gates — details in §1.1 below.
-**Assessment date:** 2026-10-19 (session 5 counts; session-6 FK/trigger/job audit). All counts below are
+by live audit and strengthened the gates — details in §1.1 below. Revision **r5** (2026-10-19,
+session 10) adds the fail-closed cron dependency guard — details in §1.2 below (r4 added the target
+fingerprint block, unchanged).
+**Assessment date:** 2026-10-19 (session 5 counts; session-6 FK/trigger/job audit; session-10 cron
+dependency audit — §1.2). All counts below are
 **exact `count(*)` reads via the Supabase MCP against the live project `gntpxffonjvnvadjclpl` — read-only,
 no DDL/DML**.
 
@@ -53,6 +56,40 @@ acknowledgment only.
 **Reservation state snapshot at audit:** 326 rows total — `expired` 232, `released` 82, `committed` 11,
 `reserved` 1 (the single `reserved` row has no future expiry — stale). Rows linked to orders: 6
 (`committed` 2, `released` 4).
+
+### 1.2 Session-10 cron dependency audit (2026-10-19, read-only) — script revision r5
+
+Live `cron.job` holds **6 jobs**; only `cleanup-completed-cron-history` (hourly history prune, no
+business tables) is active. Structural audit of every job command (value-free: counts/booleans only —
+no UUID values captured in this document):
+
+| Job | Name | Schedule | State | Hardcoded UUIDs | Command shape (UUID redacted) |
+| ---: | :--- | :--- | :--- | ---: | :--- |
+| 6 | `expire-stale-reservations` | `*/15 * * * *` | inactive | 1 | `SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claims = '{"sub":"<uuid>","role":"authenticated"}'; SELECT expire_stale_reservations(500);` |
+| 7 | `auto-dispatch-tick` | `20 seconds` | inactive | 1 | same impersonation pattern → `SELECT auto_dispatch_tick();` |
+| 9 | `cleanup-stale-driver-locations` | `30 3 * * *` | inactive | 0 | no JWT/apikey/http fragments |
+| 10 | `audit-prescription-storage-integrity` | `17 3 * * *` | inactive | 0 | no JWT/apikey/http fragments |
+| 11 | `generate-embeddings-tick` | `*/2 * * * *` | inactive | 0 | no JWT/apikey/http fragments |
+| 12 | `cleanup-completed-cron-history` | `23 * * * *` | **active** | 0 | history prune only; touches no business table |
+
+**Hardcoded identity dependency (jobs 6 + 7):** both impersonate the **same** identity; it resolves to
+an existing `profiles` row and `auth.users` row (role `admin`, status `Active`, no branch, not banned,
+not deleted at audit). Response posture:
+
+1. **Fail-closed guard (script r5):** before any mutation the script now refuses to run while any job
+   other than `cleanup-completed-cron-history` is active (override: `wt.allow_active_business_jobs =
+   'true'`), and prints a read-only **CRON DEPENDENCY REPORT** (job / identity / resolution counts; no
+   UUIDs printed). Checks: `POST_RESET_VALIDATION.md` §0b.
+2. **Preservation:** the identity is staff, and Block D deletes only customer accounts — it survives a
+   default-scope reset. Do not delete, demote, or ban it (including via the admin UI's
+   permanent-deletion flow) without first re-pointing jobs 6/7; a job referencing a missing identity
+   fails at runtime when re-enabled.
+3. **Re-enable horizon:** before the new tenant re-enables reservation expiry / auto-dispatch, confirm
+   the impersonated identity still exists and carries the permissions the RPCs check; re-point the jobs
+   to a tenant-appropriate admin identity if the platform admin changes.
+4. **Discovery (value-safe):**
+   `select jobid, jobname from cron.job where command like '%request.jwt.claims%';` — then the §0b
+   checks in `POST_RESET_VALIDATION.md`.
 
 ## 2. Live inventory (exact counts, 2026-10-19)
 
@@ -119,6 +156,8 @@ white-label gate). **Do not run it. Use the prepared v2 script instead (never ex
 
 `supabase/seed/merchant_clean_reset_v2_prepared.sql` (PREPARED — NOT EXECUTED) implements:
 - a session-variable hard gate (`wt.confirm_clean_reset` must equal `CONFIRMED-VERIFIED-BACKUP`),
+- a fail-closed cron dependency guard (r5): refuses to run while business-mutating cron jobs are
+  active and reports hardcoded-identity dependencies (counts only; §1.2),
 - Block A (transactional data) inside a single transaction,
 - Blocks B and C (catalog / devices) commented out pending the operator’s merchant decision,
 - **no `CASCADE` on any `TRUNCATE`** — by design: if a FK-referencing table is missing from a block,
@@ -138,7 +177,8 @@ white-label gate). **Do not run it. Use the prepared v2 script instead (never ex
 - Re-seed neutral white-label catalog only (no Argon branding; see `WHITE_LABEL_MERCHANT_SETUP.md`).
 - Re-seed/review `Branch`/`DeliveryZone` (kept through reset; verify polygons still match the operation).
 - Staff identities preserved; customer identities removed per Block D procedure.
-- Cron jobs reviewed and explicitly enabled only per operator decision.
+- Cron jobs reviewed and explicitly enabled only per operator decision — verify the impersonated tick
+  identity still resolves (§1.2) before re-enabling jobs 6/7.
 - Storage objects: list + purge orphaned merchant objects per bucket; keep bucket definitions.
 
 ## 8. Change log
@@ -146,3 +186,6 @@ white-label gate). **Do not run it. Use the prepared v2 script instead (never ex
 | Date | Change |
 | :--- | :--- |
 | 2026-10-19 | Initial manifest (session 5): live counts, classification, stale-script evidence, prepared v2 script drafting, validation split to `POST_RESET_VALIDATION.md`. |
+| 2026-10-19 (s6) | r3 additions: FK gap fixes (`coupon_redemptions` → Block A; reservation order links cleared), gate strengthening, per-table deletion manifest — §1.1. |
+| 2026-10-19 (s9) | r4: target-fingerprint NOTICE block (script header); no scope changes. |
+| 2026-10-19 (s10) | r5: fail-closed cron dependency guard + hardcoded-identity dependency audit and preservation rules — §1.2; `POST_RESET_VALIDATION.md` §0b checks. |

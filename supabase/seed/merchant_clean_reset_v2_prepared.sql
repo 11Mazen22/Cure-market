@@ -11,7 +11,8 @@
 --     transactional record, not catalog config), and reservation order links are
 --     cleared explicitly because TRUNCATE bypasses ON DELETE SET NULL actions.
 --   * No TRUNCATE triggers exist on any target table; no business-mutating cron
---     job is active (only `cleanup-completed-cron-history`).
+--     job is active (only `cleanup-completed-cron-history`). r5: enforced at
+--     run time by the CRON DEPENDENCY GUARD below.
 --   * Gates strengthened (environment-scoped acknowledgments) and a per-table
 --     deletion manifest is printed as NOTICE rows before truncation.
 --
@@ -20,6 +21,16 @@
 --     address/port, postmaster boot time, key row counts) so the dry-run /
 --     execution log positively records WHICH database was targeted. No deletion
 --     logic changed; all gates unchanged.
+--
+-- Revision r5 (2026-10-19, session 10):
+--   * Added the CRON DEPENDENCY GUARD (read-only, fail-closed) executed before
+--     any data mutation: it refuses to run while any business-mutating cron job
+--     is active (override: wt.allow_active_business_jobs = 'true'), and reports
+--     the hardcoded-identity dependencies of the tick jobs (counts only; at
+--     audit: `expire-stale-reservations` + `auto-dispatch-tick` impersonate one
+--     fixed admin identity via `request.jwt.claims`). See
+--     docs/RESET_DATA_MANIFEST.md §1.2. No truncation logic changed; all gates
+--     unchanged.
 --
 -- DO NOT RUN THIS SCRIPT ON THE LIVE PROJECT until ALL of the following hold:
 --   1. B-01 closed: fresh pg_dump -Fc completed AND a restore rehearsal verified
@@ -100,6 +111,63 @@ begin
     raise exception using
       message = 'Hard gate: wt.target_env is unset or invalid (must be ''staging'' or ''live'')',
       hint = 'Deliberately explicit: there is no default environment.';
+  end if;
+end
+$$;
+
+-- ---------------------------------------------------------------------------
+-- CRON DEPENDENCY GUARD (r5, session 10) — read-only; fail-closed; runs before
+-- any data mutation. Enforces the header invariant "no business-mutating cron
+-- job is active" and reports the hardcoded-identity dependencies of the tick
+-- jobs (at audit: `expire-stale-reservations` and `auto-dispatch-tick`
+-- impersonate ONE fixed admin identity via `SET LOCAL request.jwt.claims`).
+-- Counts only — no UUID values are printed here.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_active_business text;
+  v_override text := coalesce(current_setting('wt.allow_active_business_jobs', true), '');
+  v_dep_jobs int;
+  v_dep_ids  int;
+  v_dep_ok   int;
+begin
+  select string_agg(format('job %s (%s)', jobid, jobname), ', ' order by jobid)
+    into v_active_business
+    from cron.job
+   where active
+     and jobname <> 'cleanup-completed-cron-history';
+
+  if v_active_business is not null then
+    if v_override <> 'true' then
+      raise exception using
+        message = format('Cron dependency guard: business-mutating cron job(s) are ACTIVE: %s', v_active_business),
+        hint = 'Pause them first (select cron.alter_job(<jobid>, active := false);), or set wt.allow_active_business_jobs = ''true'' to accept the race explicitly.';
+    end if;
+    raise warning 'Cron dependency guard OVERRIDDEN (wt.allow_active_business_jobs=true). Active business job(s): %', v_active_business;
+  end if;
+
+  select count(*) into v_dep_jobs
+    from cron.job where command ~ 'request\.jwt\.claims';
+
+  select count(distinct m[1]) into v_dep_ids
+    from cron.job j
+    cross join lateral regexp_matches(j.command,
+      '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', 'g') m
+   where j.command ~ 'request\.jwt\.claims';
+
+  select count(distinct m[1]) into v_dep_ok
+    from cron.job j
+    cross join lateral regexp_matches(j.command,
+      '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', 'g') m
+    join public.profiles p on p.id = (m[1])::uuid
+   where j.command ~ 'request\.jwt\.claims';
+
+  raise notice 'CRON DEPENDENCY REPORT: % job(s) impersonate a fixed identity; % distinct identity(ies); % still resolve to a profile. Discover: select jobid, jobname from cron.job where command like ''%request.jwt.claims%'';',
+    v_dep_jobs, coalesce(v_dep_ids, 0), coalesce(v_dep_ok, 0);
+
+  if coalesce(v_dep_ids, 0) > coalesce(v_dep_ok, 0) then
+    raise warning 'CRON DEPENDENCY REPORT: % hardcoded identity(ies) no longer resolve — those jobs will fail when re-enabled. Re-point or remove the job first (docs/RESET_DATA_MANIFEST.md section 1.2).',
+      coalesce(v_dep_ids, 0) - coalesce(v_dep_ok, 0);
   end if;
 end
 $$;
@@ -305,6 +373,17 @@ truncate table
 --      nulls the user link on any kept ledger rows; the reservations themselves
 --      (which back kept stock counters) survive. Verify with
 --      POST_RESET_VALIDATION.md §1.1a.
+--   6. Cron identity dependency (r5, session 10): the reservation-expiry and
+--      auto-dispatch tick jobs (currently inactive) impersonate ONE fixed
+--      identity via request.jwt.claims. At the 2026-10-19 audit it was a staff
+--      admin account (role=admin, status=Active), so this block does NOT delete
+--      it (staff accounts are preserved — item 4). Never delete, demote, or ban
+--      that identity — including via the admin UI's permanent-deletion flow —
+--      without first re-pointing those jobs: a job whose identity no longer
+--      resolves fails at runtime when re-enabled. The CRON DEPENDENCY REPORT
+--      printed above states whether every referenced identity still resolves
+--      (counts only). Discover it with:
+--        select jobid, jobname from cron.job where command like '%request.jwt.claims%';
 -- ---------------------------------------------------------------------------
 
 commit;

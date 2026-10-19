@@ -1,6 +1,6 @@
 # Staging Environment Plan
 
-**Date:** 2026-10-18 (session 3 continuation program) · **session-6 update 2026-10-19** (still no staging project found; synthetic fixtures + branch test prepared) · **session-8 update 2026-10-19** (re-verified: no staging project/branch; Docker/deno/psql still absent; `commit_inventory` capture migration prepared)
+**Date:** 2026-10-18 (session 3 continuation program) · **session-6 update 2026-10-19** (still no staging project found; synthetic fixtures + branch test prepared) · **session-8 update 2026-10-19** (re-verified: no staging project/branch; Docker/deno/psql still absent; `commit_inventory` capture migration prepared) · **session-10 update 2026-10-19** (re-verified via management API: still no staging project/branch — one `main` branch, `MIGRATIONS_FAILED`; session-10 automation prepared: `scripts/staging/staging-smoke.mjs`, `scripts/journeys/run-journeys.mjs`, `scripts/backup/capture-parity-baseline.ps1` — syntax-checked and fail-closed, none executed)
 **Purpose:** a safe, isolated environment where the `SEC-012`/`SEC-014` migrations, edge-function
 verification, and the 17 user journeys can be executed and verified **before** anything touches the
 live project `gntpxffonjvnvadjclpl`.
@@ -23,6 +23,8 @@ anonymization.
 | `B-01` verified backup | **BLOCKED** | see `SAFE_BACKUP_AND_RESTORE_RUNBOOK.md` — required *before* staging is seeded from live. |
 | Staging project exists | **NOT FOUND (re-verified session 8, 2026-10-19)** | No local link (`supabase/.temp/project-ref` absent), no `project_id` in `supabase/config.toml`, no staging env files; management-API branch list: only the default branch (`MIGRATIONS_FAILED`), no dev branch. Owner approval required before provisioning (possible paid resource). |
 | Synthetic fixtures + branch test | **PREPARED (session 6)** | `supabase/seed/staging_fixtures.sql` (env-guarded, idempotent, synthetic-only) and `supabase/tests/branch_scoped_inventory_staging.sql` (rolls back). **NOT RUN.** |
+| Smoke + journey automation | **PREPARED (session 10)** | `scripts/staging/staging-smoke.mjs` (read-only SEC-012/SEC-014 acceptance probe) and `scripts/journeys/run-journeys.mjs` (API-level UJ-01…UJ-16 executor; write journeys behind `--mutations`). Both refuse the production ref. **NOT RUN** (no staging). |
+| Dump-time parity capture | **PREPARED (session 10)** | `scripts/backup/capture-parity-baseline.ps1` (psql; counts-only baseline at dump time) pairs with `verify-restore-parity.ps1`. Fail-closed without client tools (verified exit 2). |
 
 Two viable paths; both end with the same test suite executing. Session-6 additions:
 
@@ -57,6 +59,10 @@ test like production. Costs one small Supabase project (free tier is fine; delet
    see `SAFE_BACKUP_AND_RESTORE_RUNBOOK.md`. Storage objects: restore the code archive only; the
    22/22 Storage archive from `BACKUP_AND_RECOVERY_VERIFICATION.md` can be re-uploaded to staging
    Storage if journey tests need images.)*
+   **Session-10 tip:** capture a counts-only baseline at dump time
+   (`scripts/backup/capture-parity-baseline.ps1 -PsqlHost <host>`) and diff the staging restore with
+   `scripts/backup/verify-restore-parity.ps1 -BaselinePath <captured.json>` — the automate-ready
+   B-01 parity rehearsal.
 4. **Important — do NOT replay migrations from scratch first:** the local history is **not
    replay-safe from zero** because the applied `20261017201000_…hardening.sql` issues bare
    `ALTER POLICY` statements for policies that exist only in the live DB (remote-only drift; tracked
@@ -100,7 +106,11 @@ surface; denial probes for `orders`/`profiles`/`coupons`; manager CRUD; `validat
 Run each journey end-to-end in staging (web build against staging env + native app against staging
 env). Record PASS/FAIL per journey with evidence (screenshots/log references). Journeys currently
 **0/17 executed**; this is where they become executable. Runnable procedures: `STAGING_JOURNEY_RUNBOOK.md`
-(session 9 — steps, negative checks, fixtures, evidence/cleanup, recording template).
+(session 9 — steps, negative checks, fixtures, evidence/cleanup, recording template). Session-10
+automation: `scripts/journeys/run-journeys.mjs` executes the API-level checks read-only by default and
+reports `BLOCKED` with the remaining manual step per journey; `scripts/staging/staging-smoke.mjs` covers
+the §4.1 anonymous least-privilege acceptance read-only. Journeys remain **0/17** until an actual
+staging run is recorded.
 
 ### 4.4 App-level gates
 `node scripts/check-white-label.mjs` (PASS expected), `node scripts/check-no-console.mjs`,
@@ -131,7 +141,8 @@ fixtures, not real users.
 - Prerequisites: **BLOCKED** (Docker/deno absent; B-01 backup missing; operator credentials needed;
   re-verified 2026-10-19 session 9 — the management API lists no staging project/branch)
 - Execution: **NOT RUN** (0/17 journeys remain unexecuted until staging exists; runbook ready —
-  `STAGING_JOURNEY_RUNBOOK.md`)
+  `STAGING_JOURNEY_RUNBOOK.md`; session-10 smoke/journey harnesses prepared + syntax-checked,
+  fail-closed on the production ref, still unexecuted)
 
 Required from operator to unblock: (1) authorize creating the staging project; (2) run `B-01` backup
 so staging can be seeded; (3) provide staging DB password to the person running the seed (vault →

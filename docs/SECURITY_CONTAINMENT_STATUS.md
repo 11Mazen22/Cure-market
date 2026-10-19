@@ -364,3 +364,34 @@ Value-free status update; no secret values were read or recorded.
   target, AI gateway not deployed.
 - **Repo-side gate:** `node scripts/check-no-secrets.mjs` (default + strict) continues to be the
   verification tool; session-9 battery re-runs recorded in `SESSION_9_EXECUTION_REPORT.md`.
+
+---
+
+## 14. Session-10 addendum (2026-10-19)
+
+Value-free status update; no secret values were read or recorded. Full battery:
+`SESSION_10_EXECUTION_REPORT.md`.
+
+- **Working-tree re-scan:** default + strict secret scanners exit 0; the same 7 benign infos as
+  inventoried before — no new hit.
+- **Git-history re-scan:** pattern sweeps over the full local history (JWT-like literals, private-key
+  markers, credentials in URLs, provider `sk-` keys, `service_role`) returned only the known benign
+  hits already inventoried (GET_SUPABASE_KEY.md, the driver README, two documentation examples). No
+  history rewrite was performed at any point; `main` = `11207d7` (session-9 work recovered and
+  committed locally; remote unchanged).
+- **Built assets (`apps/shopper-web/dist`):** zero `service_role` / `SUPABASE_SERVICE_ROLE` /
+  private-key / provider-key markers; the expected publishable anon-key material appears only as
+  `eyJ`-prefixed strings (client-shipped by design; 7 occurrences). No new leak class.
+- **Drift evidence integrity:** the hash-anchored deployed-source package was re-verified end-to-end
+  (16/16 files, SHA-256 + byte length) via the new `scripts/security/verify-drift-evidence.ps1`; the
+  session-8 state tally stands (8 identical / 4 differ / 4 remote-only).
+- **Advisors refresh:** `get_advisors(security)` matches the recorded baseline exactly (11 INFO,
+  5+5+96+1 WARN incl. leaked-password protection `AR-03`); no new advisory category appeared.
+- **Cron dependency classification (value-free):** jobs 6/7 impersonate one fixed **admin** identity
+  via `request.jwt.claims`; they are **inactive** and remain so. No cron command embeds a JWT, apikey,
+  bearer token, or URL. Protection: reset-script r5 fail-closed guard + `RESET_DATA_MANIFEST.md` §1.2.
+- **Operator checklist (§10) unchanged** — legacy-repo deletion, `adi-registration.properties`
+  origin, handoff-file vault/rotate, and credential-rotation decisions remain operator-only items;
+  `gh` still lacks `delete_repo`.
+
+Containment status unchanged: no re-openings, no new findings.

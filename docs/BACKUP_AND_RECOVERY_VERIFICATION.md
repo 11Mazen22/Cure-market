@@ -48,6 +48,9 @@ An automated cryptographic audit was executed against `%LOCALAPPDATA%\WhiteTempl
 > against the scratch instance — it compares row/object counts with the committed counts-only baseline
 > `scripts/backup/restore-parity-baseline.json` (exit 0 = parity, 1 = mismatch, 2 = setup error).
 > Root cause 2 is unchanged: this host still has no `pg_dump`/Docker/DB password.
+> **Session-10 addition (2026-10-19):** capture the comparison baseline at dump time with
+> `scripts/backup/capture-parity-baseline.ps1 -PsqlHost <host>` (same JSON shape; psql; fail-closed
+> without client tools — exit 2 verified) and pass it to `verify-restore-parity.ps1 -BaselinePath`.
 
 Once the operator provides the direct `postgres` password (`PGPASSWORD`) and runs against an isolated scratch database or local Postgres instance:
 

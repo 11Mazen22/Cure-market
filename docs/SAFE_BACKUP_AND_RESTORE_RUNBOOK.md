@@ -4,7 +4,7 @@
 `I:\White-template-Implementation-Isolated` workspace.
 **Status: RESET GATE CLOSED — BLOCKED.** Neither the original
 (`supabase/seed/merchant_clean_reset_and_demo_seed.sql` — stale schema, see `RESET_DATA_MANIFEST.md` §4)
-nor the current prepared script (`supabase/seed/merchant_clean_reset_v2_prepared.sql`, revision **r3**)
+nor the current prepared script (`supabase/seed/merchant_clean_reset_v2_prepared.sql`, revision **r5**)
 may execute until every gate item in §5 is satisfied and signed off. Session-6 re-verification
 (2026-10-19): no `pg_dump`/`pg_restore`/`psql`/Docker on this host and no DB credentials in this shell;
 the storage archive was re-verified as an **exact multiset match** (22/22, SHA-256 + byte length,
@@ -14,6 +14,10 @@ operator can produce the missing dump with the prepared `scripts/backup/new-veri
 (`scripts/backup/restore-parity-baseline.json`, captured read-only via the management API) plus
 `scripts/backup/verify-restore-parity.ps1` (SecureString prompt; exit 0 = parity, 1 = mismatch,
 2 = setup error) make the restore-rehearsal acceptance step mechanical.
+**Session-10 addition (2026-10-19):** `scripts/backup/capture-parity-baseline.ps1` captures the
+counts-only baseline at dump time (same JSON shape; runs psql over the operator's connection), so the
+rehearsal can be diffed against a baseline captured immediately around the `pg_dump` instead of the
+fixed session-9 snapshot; the stub run without client tools fails closed (exit 2, verified).
 
 ---
 

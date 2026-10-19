@@ -9,6 +9,12 @@
 > `COMMERCIAL_RELEASE_GATE.md`. Scores below were re-graded in the 2026-10-17 independent audit:
 > only evidence re-produced this session counts as "verified".
 >
+> **Revision note (2026-10-19, session 10):** no score/gate changes. Session-9 work recovered and
+> committed (`11207d7`); `B-05` suite 10→14; reset r5 fail-closed cron dependency guard; drift evidence
+> re-hashed 16/16; security re-scan clean (working tree + git history + built assets); B-01 dump-time
+> parity capture script; staging smoke + journey automation prepared (not run). Staging still absent →
+> **0/17 journeys executed**, overall status unchanged.
+>
 > **Revision note (2026-10-19, session 9):** no score/gate changes. `B-05` regression suite 6→10 and
 > `verify_jwt=false` pinned in `config.toml`; deployed `cancel-order` v3 disposition; SEC-012/014 +
 > branch staging test scaffolds; reset r4 target fingerprint; B-01 counts-only parity baseline +

@@ -3,7 +3,9 @@
 **Status: PREPARED — NOTHING EXECUTED.** Created 2026-10-19 (session 9). The authoritative journey
 definitions and acceptance criteria remain in `CRITICAL_USER_JOURNEY_MATRIX.md`; this runbook is the
 runnable procedure for replaying them on a real staging environment. **Do not mark any journey PASS
-until it has been executed end-to-end against staging and evidence is stored.**
+until it has been executed end-to-end against staging and evidence is stored.** Session-10 automation
+(§0): `staging-smoke.mjs` + `run-journeys.mjs` are prepared, syntax-checked, and fail-closed on the
+production ref — still NOT executed (no staging exists; B-02 open).
 
 Prerequisites (all must hold — see `STAGING_ENVIRONMENT_PLAN.md`):
 
@@ -20,6 +22,22 @@ Prerequisites (all must hold — see `STAGING_ENVIRONMENT_PLAN.md`):
    `20261018120100` (SEC-014) + `supabase/tests/sec014_anon_least_privilege_staging.sql`,
    optionally `20261019120000` + `supabase/tests/branch_scoped_inventory_staging.sql`.
 6. Synthetic accounts + fixtures (below) created; no real customer, prescription, or payment data.
+
+## 0. Automation (session 10) — prepared, not yet run
+
+Two zero-dependency Node scripts implement the machine-executable parts of this runbook. Both refuse to
+run against the production project ref and never print secrets.
+
+| Script | Purpose | Usage |
+| :--- | :--- | :--- |
+| `scripts/staging/staging-smoke.mjs` | Read-only acceptance probe: REST/auth reachability, catalog RPC, anonymous least-privilege (`orders` / `coupons` / `profiles` / `notifications` closed), `validate_coupon` error hygiene — the SEC-012/SEC-014 expectations | `node scripts/staging/staging-smoke.mjs` (`--dry-run` = no-network plan) |
+| `scripts/journeys/run-journeys.mjs` | API-level executor for UJ-01…UJ-16 (UJ-17 is local): per-journey assertions with `PASS` / `FAIL` / `BLOCKED` / `SKIP`; write journeys (checkout, returns, broadcast) stay `BLOCKED` unless `--mutations` is passed on confirmed staging | `node scripts/journeys/run-journeys.mjs [--only UJ-01,UJ-13] [--mutations] [--json]` |
+
+Honesty rules: a journey counts as executed only from a real staging run; the scripts never fake a
+`PASS`; journeys whose positive flow needs UI interaction or state that cannot be created read-only are
+reported `BLOCKED` with the remaining manual step from §2. Environment variables (`STAGING_*`) are
+described at the top of each script and must point at isolated staging only. Keep
+`CRITICAL_USER_JOURNEY_MATRIX.md` at 0/17 until executions are recorded.
 
 ## 1. Synthetic fixtures
 

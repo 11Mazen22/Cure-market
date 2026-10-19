@@ -14,7 +14,10 @@ evidence completed with 6/6 tests; `R-15`/`R-16` reviews; **no gate upgrade** �
 `B-01`/`B-02`/`R-10` still open) · re-affirmed session 9 2026-10-19 (`B-05` tests **10/10** +
 `track-order` `verify_jwt=false` config pin; deployed `cancel-order` v3 disposition; SEC-012/014 +
 branch staging test scaffolds; reset r4 target fingerprint; B-01 parity tooling; journey runbook;
-**no gate upgrade** — `B-01`/`B-02`/`R-10` still open)
+**no gate upgrade** — `B-01`/`B-02`/`R-10` still open) · re-affirmed session 10 2026-10-19 (session-9
+work recovered + committed `11207d7`; `B-05` tests **14/14**; reset r5 cron dependency guard; drift
+evidence re-hashed 16/16; security re-scan incl. history + built assets; staging smoke + journey
+automation prepared; **no gate upgrade** — `B-01`/`B-02`/`R-10` still open)
 **Decision:** **ALL GATES DENIED — overall status `NOT READY — BLOCKERS REMAIN`**
 **Rule:** a gate may be granted only when every prerequisite row below shows Verified evidence
 referenced in this docs set. No gate is granted on the basis of prior self-reported claims alone
