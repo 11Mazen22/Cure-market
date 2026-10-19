@@ -208,3 +208,19 @@ never executes the handler, killed at wall clock with ~5 ms CPU, and the pre-exi
 deployments answer in ≤1.3 s. This requires Supabase-side investigation; it is recorded in
 `REMAINING_BLOCKERS_AND_RISKS.md`.
 
+
+## 10. Session-14 addendum — anonymous catalog-contract repair (2026-10-20)
+
+| Repository file | Remote apply-time version | Post-apply verification | Rollback evidence |
+| :--- | :--- | :--- | :--- |
+| `20261019220000_fix_get_catalog_light_storefront_contract.sql` | `20261019214920` (`fix_get_catalog_light_storefront_contract`) | anonymous `get_catalog_light` returns **HTTP 200 with 8,283 products** (previously `400 / 42703 column p.code does not exist`); body is read-only `SELECT`; ACL unchanged (`anon`/`authenticated`/`service_role` EXECUTE, no PUBLIC); security advisors unchanged | `docs/evidence/session-14/ROLLBACK_get_catalog_light.sql` (pre-repair definition, byte-captured) |
+
+Notes:
+
+- The function's original `CREATE` statement was **remote-only** (absent from the repository
+  migration history; only its ACL appeared in `20261017201000`). The new file is therefore the
+  canonical repo definition going forward and re-asserts the established ACL explicitly.
+- The repository file version is `20261019220000`; the management API recorded the apply-time row
+  as `20261019214920` (same convention as the session-13 applies in §9).
+- No Edge Function deployment was made this session (`B-07`); all other runtime changes are
+  database-side and immediately effective.

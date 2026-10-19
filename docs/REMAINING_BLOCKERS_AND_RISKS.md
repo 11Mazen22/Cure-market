@@ -162,7 +162,7 @@ mutations, no migration, no reset, no deploy.
 
 | ID | Risk | Rationale | Since |
 | :--- | :--- | :--- | :--- |
-| `AR-01` | 5 catalog/search RPCs remain anon-executable `SECURITY DEFINER` (`get_catalog_light`, `get_popular_searches`, `search_products`, `search_products_fuzzy`, `validate_inventory`) | Public storefront must work anonymously; bodies verified read-only, no dynamic SQL, pinned search_path | SEC-001 remediation |
+| `AR-01` | 5 catalog/search RPCs remain anon-executable `SECURITY DEFINER` (`get_catalog_light`, `get_popular_searches`, `search_products`, `search_products_fuzzy`, `validate_inventory`) | Public storefront must work anonymously; bodies verified read-only, no dynamic SQL, pinned search_path. **Session 14:** `get_catalog_light` was broken (42703) and has been repaired; it remains read-only with pinned `search_path` and the same anon ACL | SEC-001 remediation; session-14 repair |
 | `AR-02` | `pg_trgm` extension remains installed in `public` schema (`SEC-009`) | Legacy placement; relocating across live GIN indexes is disruptive; all SECURITY DEFINER functions pin `search_path` | Accepted in prior report |
 | `AR-03` | Leaked-password protection (HaveIBeenPwned) disabled | Auth setting change requires explicit product approval | Phase B §4.4 |
 | `AR-04` | **CORRECTED (session 3, 2026-10-18)** — earlier text claimed `special_order_requests` allows anonymous INSERT (`WITH CHECK (true)`). Live policy evidence shows the INSERT policy is **`{authenticated}`-only** (`WITH CHECK (auth.uid() IS NOT NULL AND (user_id IS NULL OR user_id = auth.uid()))`). There is **no anonymous insert path**; the guest order-form path runs through authenticated sessions. No abuse-control action required for an anon surface that does not exist. | Original claim was inaccurate; corrected against live `pg_policies` + client scan (`specialOrdersApi.ts`). | SEC-3 review |
@@ -266,3 +266,57 @@ provisioning removed as a prerequisite; Git push and Vercel/Git deploys stayed o
 - **Action (operator):** open a Supabase support ticket / redeploy `cancel-order` and
   `process-return` from the dashboard or CLI once the platform artifact pipeline is
   healthy; do **not** redeploy the old service-role `cancel-order` revision.
+  Session-14 ticket text, artifact ids and closure steps: `SESSION_14_BLOCKERS_AND_REQUIRED_ACTIONS.md` §2.
+
+## 8. Session-14 addendum — runtime recovery and end-to-end completion (2026-10-20)
+
+- **`B-07` upgraded to a proven platform defect.** A brand-new function record with a new slug,
+  zero dependencies and no imports (`session14-canary`, id `e21115ec-0685-4103-b0cc-210b728b4bbd`,
+  v1, `verify_jwt=false`) was deployed and booted in `eu-central-2` (`boot_time 18 ms`) but never
+  executed its handler; the request hung until the ~150 s wall-clock kill. This excludes function
+  content, dependencies, imports, JWT config, secrets, region and record state. Boundary window:
+  last known-good artifact 2026-10-06 19:19; first known-bad 2026-10-17 17:35; canary 2026-10-20.
+  Pre-October artifacts in the same project answer in ≤1.3 s. The canary is retained as a health
+  probe until the platform is fixed. `cancel-order` v8 and `process-return` v9 remain non-serving.
+  **Status: BLOCKED (platform) — needs Supabase support + operator deploy path.**
+- **New drift finding (B-04 residual) — deployed `track-order` is older than the repo source.**
+  Live no-token and invalid-token requests against a real order id return `404 Order not found`;
+  the repo revision returns `401 Authentication or valid QR token required`. Response bodies
+  contain no order data, no `qr_token` and no existence oracle difference (verified live).
+  Redeploy of the hardened revision is blocked by `B-07`; recorded as contract drift, not a
+  confidentiality failure. `B-05` source/test evidence remains valid for the deployed revision’s
+  scoping rules.
+- **Resolved — broken anonymous catalog contract.** `get_catalog_light()` failed for anonymous
+  callers with `42703 column p.code does not exist` (schema hints leaked in the error). Repaired
+  by `supabase/migrations/20261019220000_fix_get_catalog_light_storefront_contract.sql`
+  (remote `20261019214920`); anonymous HTTP now returns 200 with 8,283 products. Rollback:
+  `docs/evidence/session-14/ROLLBACK_get_catalog_light.sql`. This was the only failed anon
+  storefront RPC found.
+- **Fixed — journey harness fixture defect (UJ-11).** The harness sent `+201000000000` while the
+  live `special_order_requests_phone_check` enforces Egyptian local format (`01[0125]xxxxxxxx`);
+  corrected to `01000000000`. Live customer insert then returned 201 and the synthetic row was
+  deleted.
+- **Re-verified live:** `B-06` returns body (md5 `a4a9f40fc431ba8c3af033f9da332582`) and behaviour
+  (eligibility, submit, idempotent replay, non-owner `ORDER_NOT_FOUND`) in a rolled-back
+  transaction; `B-03` SEC-012/014 (staff-only coupon policies; anon 12 SELECT-only objects);
+  `R-16` branch inventory (4 branch columns/functions, 3 triggers, 6 FKs;
+  `branch_inventory_summary` denies anon/customer, returns 6 branch rows for staff);
+  cancellation/refund/inventory release (refund `PENDING 420`, committed stock released, replay,
+  `42501` non-owner, `22023` double cancel); checkout DB chain (reserve/replay/commit, stock
+  mirror, movements, notifications/outbox, over-reservation guard); driver acceptance (assignment
+  accepted, order `driver_accepted`, dispatch `assigned`, non-driver denied); manager broadcast
+  (31 notifications, no outbox, rolled back).
+- **Journey ledger:** 10 PASS at the verified layer, 5 PARTIAL (DB/RPC or contract layer; HTTP
+  happy path needs staging), 2 NOT TESTED (UI-only), 1 BLOCKED by design (`UJ-18`), 1 RESOLVED
+  (`UJ-19`). **Not 17/17.** Evidence: `SESSION_14_EXECUTION_REPORT.md` §5–§6.
+- **New operational guard:** a real production checkout or broadcast has external notification
+  side effects (staff outbox fan-out / all-user notifications). Do not execute those happy paths
+  against production; verify negative paths only, and run happy paths on staging.
+- **Cleanup:** four synthetic auth users and all derived rows/objects deleted; every residue
+  counter is 0 (profiles, identities, sessions, notifications, orders, reservations, returns,
+  prescriptions, review history, storage objects).
+- **Battery:** typecheck/lint gates PASS; web 16/16; domain 15/15; AI gateway 117/117;
+  `track-order` 14/14; harness selftest 17/17 (registration only); drift evidence 16/16; backup
+  storage artifacts 22/22; production build PASS.
+- **Git:** local commit only; remote `main` remains `d3eaeab`. Release status unchanged:
+  `NOT READY — BLOCKERS REMAIN`.

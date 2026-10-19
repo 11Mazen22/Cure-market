@@ -41,15 +41,52 @@ Status vocabulary: **PASS** (executed + observed) · **FAIL** (executed + broken
 | `UJ-18` | Reset to clean merchant state + demo seed | Operator | **Session 5:** original script found **STALE** (24 legacy objects absent live — `RESET_DATA_MANIFEST.md` §4); superseded by the reconciled manifest + `supabase/seed/merchant_clean_reset_v2_prepared.sql` (hard-gated; **never executed**) | v2: session-variable gate, TRUNCATE without CASCADE, blocks A/B/C per merchant decision | exact pre-reset counts recorded 2026-10-19 (`RESET_DATA_MANIFEST.md` §2) | none | **BLOCKED** — backup gate closed (`B-01`) + staging dry-run (`B-02`) required before any execution |
 | `UJ-19` | Database backup & restore | Operator | `pg_dump -Fc` / `pg_restore` | runbook written | — | none | **RESOLVED (session 13)** — production `pg_dump -Fc` + clean restore + 19/19 parity rehearsal PASS (SHA-256-anchored evidence bundle; `SAFE_BACKUP_AND_RESTORE_RUNBOOK.md`) |
 
+## 2a. Session-14 production execution results (2026-10-19/20)
+
+The formal harness remains staging-only and was **not** run against production
+(`--selftest` only proves the harness registers 17/17). Session 14 replicated each journey at the
+strongest tier that is safe on production: live HTTP probes with real GoTrue sessions for deterministic
+synthetic users, controlled end-to-end tests with full cleanup (UJ-10, UJ-11), and rolled-back
+transaction simulations for write-heavy flows (UJ-06, UJ-09, UJ-15, UJ-16, cancellation). Full detail:
+`SESSION_14_EXECUTION_REPORT.md` §5–§6.
+
+| ID | Session-14 production result (layer verified) | Status |
+| :--- | :--- | :--- |
+| `UJ-01` | `get_catalog_light` anon 200 / 8,283 products after repair (was 400 / 42703); `search_products` 200 | **PASS (API)** |
+| `UJ-02` | `search_products` 200; injection payload neutral 200 | **PASS (API)** |
+| `UJ-03` | `validate_inventory` anon 200 `{ok:false,available:20}` for oversized request | **PASS (API)** |
+| `UJ-04` | 4/4 real password-grant sign-ins (customer/pharmacist/driver/manager); ghost user 400 | **PASS (auth)** |
+| `UJ-05` | client-side only; no UI run | **NOT TESTED** |
+| `UJ-06` | HTTP negatives 401/400/422/409 + OPTIONS 200; DB happy path (reserve/replay/commit/stock 20→19/notify/outbox/oversize guard) rolled back | **PARTIAL** — HTTP happy path staged (staff fan-out) |
+| `UJ-07` | manual payment proof + staff verification, UI-dependent | **NOT TESTED** |
+| `UJ-08` | real order no-token 404, bad token 404, no token/order fields; deployed revision older than repo’s 401 guard | **PARTIAL / contract drift** (no data exposure; redeploy blocked by `B-07`) |
+| `UJ-09` | anon 401; DB layer eligible / not-delivered / submit / replay / non-owner-denied in rolled-back tx | **PARTIAL** (staging fixture needed for HTTP) |
+| `UJ-10` | controlled end-to-end: private upload, forced `pending_review`, customer approval 403, pharmacist approval audited, cleanup 0 | **PASS** |
+| `UJ-11` | anon 401; customer insert 201 (valid local phone), cleaned up; harness fixture fixed | **PASS** |
+| `UJ-12` | anon 401; customer 200 loyalty payload | **PASS (API)** |
+| `UJ-13` | anon coupons 401; `validate_coupon` 401 with no internal leakage | **PASS (API)** |
+| `UJ-14` | anon 401; pharmacist dashboard 200; customer 403 `42501` | **PASS (authz)** |
+| `UJ-15` | anon 401; driver DB simulation accepted + order transition + customer denied; fake id controlled 400 | **PARTIAL** (staging fixture needed for HTTP) |
+| `UJ-16` | anon 401; pharmacist 42501; manager broadcast DB layer 31 notifications, rolled back | **PARTIAL** (HTTP fan-out staged) |
+| `UJ-17` | strict white-label gate PASS (40/40 surfaces); unit layer green | **PASS (gate)** |
+| `UJ-18` | unchanged; gate-closed by design | **BLOCKED** |
+| `UJ-19` | dump hash, restore rehearsal, storage archive 22/22 re-verified | **RESOLVED** |
+
+**Production aggregate (UJ-01…17):** 10 PASS at the stated layer · 5 PARTIAL (DB/RPC verified, HTTP
+end-to-end blocked by notification fan-out or missing fixtures) · 2 NOT TESTED (UI-only). Additionally
+UJ-18 is BLOCKED by design and UJ-19 is RESOLVED. **Not 17/17.**
+
 ## 2. Aggregate view
 
-| Dimension | Count |
-| :--- | :--- |
-| Journeys PASS (executed) | **0** (6 journeys have partial session-13 read-only production probes — see rows) |
-| Journeys FAIL (executed, broken) | **0** |
-| Journeys NOT RUN (static evidence present) | 17 (formal harness; staging-only) |
-| Journeys BLOCKED | 2 |
-| Journeys with an open security/business finding | 1 (`UJ-16` edge drift `B-04` — repo-side matrix complete; `cancel-order` secure revision deployed but non-serving due to the platform-level `B-07`) — `UJ-13` `SEC-012` fix **applied + verified session 13** (no longer open); `UJ-08` deployed-revision finding **closed session 8**; `process-return` availability now tracked under `B-07`/`UJ-09`; `UJ-18` reset-script staleness superseded by manifest + prepared v2 (execution still gate-closed until staging) |
+| Dimension | Formal staging harness | Session-14 production verification |
+| :--- | :--- | :--- |
+| Journeys PASS | **0** (the harness itself is verified but not executed against production) | **10** at the stated layer (API/auth/authz/gate + controlled UJ-10/UJ-11) — see §2a |
+| Journeys PARTIAL | **0** | **5** (UJ-06/08/09/15/16 DB or contract layer; HTTP happy path staged) |
+| Journeys NOT TESTED | 17 | **2** UI-only (UJ-05, UJ-07) |
+| Journeys BLOCKED | 0 | **1** by design (UJ-18) |
+| Journeys RESOLVED | — | UJ-19 (backup/restore, re-verified) |
+| Journeys FAIL (executed, broken) | **0** | **0** — no failed journey that was actually executed in a safe tier |
+| Journeys with an open security/business finding | — | `B-07` (platform artifact boot) keeps `cancel-order`/`process-return` non-serving and blocks the hardened `track-order` deploy; `UJ-16` notification fan-out is verified only at DB layer; `UJ-18` remains gate-closed until staging |
 
 ## 3. Release-gate implications
 

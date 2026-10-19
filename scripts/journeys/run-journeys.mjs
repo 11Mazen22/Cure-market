@@ -301,7 +301,10 @@ const RUNNERS = {
         notes: 'staging-harness (safe to delete)',
         quantity: 1,
         requester_name: 'Staging Harness',
-        requester_phone: '+201000000000',
+        // special_order_requests_phone_check enforces the Egyptian local
+        // mobile format (01[0125]xxxxxxxx); an international +20 prefix is
+        // rejected by the live constraint (session-14 production probe).
+        requester_phone: '01000000000',
         requester_email: 'harness@staging.invalid',
       },
     });

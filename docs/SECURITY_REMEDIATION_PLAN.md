@@ -192,3 +192,21 @@ Nothing in this plan may be applied until that statement is confirmed. All items
 **BLOCKED** on this approval (and `B-01`, `B-02`).
 → **Superseded on 2026-10-19:** approval was granted and the fixes were applied under session 13;
 this closing gate text is retained for history only.
+
+## 9. Session-14 addendum — storefront catalog RPC repair (2026-10-20)
+
+- **Finding (availability + minor information disclosure):** anonymous
+  `POST /rest/v1/rpc/get_catalog_light` returned `400 / 42703 column p.code does not exist` with a
+  schema hint. The remote-only function body referenced lowercase columns that do not exist on the
+  legacy `public.products` table. No customer data was exposed; the defect broke the anonymous
+  catalog contract and leaked column-name hints to unauthenticated callers.
+- **Repair:** `20261019220000_fix_get_catalog_light_storefront_contract.sql` (remote
+  `20261019214920`) re-implements the declared response using the patterns proven by the live
+  `search_products()` RPC, keeps `SECURITY DEFINER` + pinned `search_path`, is read-only, and
+  re-asserts the existing anon/authenticated EXECUTE ACL. Verified anonymously: **200 / 8,283
+  products**. Rollback: `docs/evidence/session-14/ROLLBACK_get_catalog_light.sql`.
+- **Residual accepted risk:** `AR-01` remains in force — the five public catalog/search RPCs are
+  intentionally anon-executable SECURITY DEFINER functions. The repaired function adds no write
+  capability and no dynamic SQL.
+- **Anon privilege state re-verified:** still 12 SELECT-only objects in `public`, 0 non-SELECT
+  (SEC-014 standing). Coupon policies still staff-only (SEC-012 standing).

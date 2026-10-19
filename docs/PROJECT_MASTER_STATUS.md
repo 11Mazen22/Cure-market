@@ -102,6 +102,23 @@ blocker **`B-07`** (Supabase-side redeploy/investigation; callers can use
 Safe read-only production probes executed for `UJ-01/02/03/06/08/13`; journeys remain **0/17**
 (staging-only). Evidence: `SESSION_13_EXECUTION_REPORT.md`.
 
+**Session 14 (2026-10-20) headline:** `B-07` proven to be a **platform-side** artifact-runtime
+regression — a brand-new, zero-dependency canary function record (new slug, `verify_jwt=false`)
+booted in `eu-central-2` (`boot_time 18 ms`) but never executed its handler and was killed at the
+~150 s wall clock; pre-2026-10-06 artifacts in the same project answer in ≤1.3 s. No deploy path
+exists from this workspace (no PAT/dashboard), so `cancel-order` v8 and `process-return` v9 remain
+non-serving pending Supabase support + operator redeploy. A **live defect was found and repaired**:
+anonymous `get_catalog_light()` failed with `42703 column p.code does not exist`; migration
+`20261019214920` now returns **200 / 8,283 products** (rollback captured). Production journeys were
+executed at the strongest safe tier: **10 PASS** at the verified layer (including controlled
+end-to-end UJ-10/UJ-11), **5 PARTIAL** (DB/RPC or contract layer; HTTP happy path requires staging),
+**2 NOT TESTED** (UI-only), **1 BLOCKED** by design, **1 RESOLVED** — **not 17/17**. New drift
+finding: deployed `track-order` is an older revision (no-auth 404 vs repo 401; no data disclosed).
+Synthetic fixtures fully removed (all residue 0); full battery green (lint, web 16/16, domain 15/15,
+AI gateway 117/117, track-order 14/14, drift 16/16, backup artifacts 22/22, build PASS). Release
+status unchanged: **`NOT READY — BLOCKERS REMAIN`**. Evidence:
+`SESSION_14_EXECUTION_REPORT.md` + `SESSION_14_BLOCKERS_AND_REQUIRED_ACTIONS.md`.
+
 ---
 
 ## 1. Executive summary
@@ -228,12 +245,11 @@ concurrent-install race was detected and terminated before it could corrupt `nod
 
 ## 4. Blockers keeping the status at NOT READY
 
-1. `B-01` — full DB backup + verified restore (**HIGH**, gate-closing)
-2. `B-02` — no staging environment → no executed user journeys (**HIGH**)
-3. `B-03` — `SEC-012`/`SEC-014` **fixes prepared as unapplied forward migrations**; awaiting authorization + `B-01` backup + staging dry-run (`SECURITY_REMEDIATION_PLAN.md` §8)
-4. `B-04` — edge-function repo/remote drift
-5. `B-05` — `track-order` **source review PASS**; deployed-revision check still open (via `B-04`)
-6. `R-01` — **CLOSED (session 8, 2026-10-19):** workspace is a git repository; committed + pushed to `White-ecommerce-project-clean` (see session-8 headline).
+1. `B-07` — **platform blocker:** new Edge Function artifacts never initialise (**HIGH**; needs Supabase support + operator redeploy)
+2. `B-02` — no staging environment → no formal end-to-end journeys (**HIGH**)
+3. `B-04` residual — deployed `track-order` is older than the repo revision (404 vs 401; no data disclosed); redeploy blocked by `B-07`
+4. `R-10`/`SEC-019` — operator-side repository/history/credential housekeeping (**MEDIUM**)
+5. **Resolved:** `B-01` (session 13), `B-03` (session 13), `B-06` (session 12, re-verified session 14), `R-01` (session 8); `B-05` source/test evidence complete (runtime pending staging).
 
 Session-5 addendum: the original reset seed script is **stale** (legacy schema — see
 `RESET_DATA_MANIFEST.md` §4); superseded by the reconciled manifest + prepared gated v2 script

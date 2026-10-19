@@ -29,6 +29,13 @@ rollback SQL; branch inventory phase 1 applied (`R-16`); migration bookkeeping r
 (`20261019210000`); `cancel-order` secure revision deployed but **platform-blocked** (new edge
 artifacts never boot — new `B-07`, with pre-existing `process-return` hang); journeys **0/17**
 (staging-only, safe read-only production probes recorded); no push / no Vercel deploys;
+**no gate upgrade** — `B-02`/`R-10`/`B-07` still open) · re-affirmed session 14 2026-10-20 (runtime
+recovery: `B-07` proven platform-side via a zero-dependency canary; anonymous `get_catalog_light`
+defect found and repaired (`20261019214920`, 200 / 8,283 products); production journeys verified at
+safe tiers — 10 PASS, 5 PARTIAL (DB/RPC or contract), 2 NOT TESTED (UI), plus UJ-18 BLOCKED by
+design and UJ-19 RESOLVED — **not 17/17**; controlled UJ-10/UJ-11 end-to-end passes; synthetic
+fixtures fully removed;
+full battery green; deployed `track-order` found to be an older revision, no data disclosed;
 **no gate upgrade** — `B-02`/`R-10`/`B-07` still open)
 **Decision:** **ALL GATES DENIED — overall status `NOT READY — BLOCKERS REMAIN`**
 **Rule:** a gate may be granted only when every prerequisite row below shows Verified evidence
