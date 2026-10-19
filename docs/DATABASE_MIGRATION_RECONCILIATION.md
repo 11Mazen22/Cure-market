@@ -117,3 +117,20 @@ will fail at that migration** (the policy does not exist in local history). Cons
 Live `schema_migrations` row count (158) and latest version (`20261017202000`) read 2026-10-18; local
 file counts re-counted 2026-10-18 (isolation 153 / original 148 / master-audit 148; set-diff = the 5
 isolation-only files listed above). Edge-function drift unchanged from §4 (`SEC-016` / `B-04`).
+
+## 6. Session-8 addendum — root-migration definition coverage of remote RPCs (2026-10-19)
+
+Read-only audit of every inventory/loyalty RPC referenced by repo code found one **root-migration
+definition gap**: `commit_inventory` (created remotely by `20261004093004`) exists only in the stale
+May-2026 native-side set (`apps/shopper-native/supabase/migrations/…`), never in root
+`supabase/migrations/`. Its current remote definition (uuid signature, hardened ACLs; body
+cross-checked against the native copy — logic-identical) is captured in **prepared, unapplied**
+`supabase/migrations/20261019130000_capture_commit_inventory_ddl.sql` (no-op on the live project;
+completes fresh-build definition coverage for the `R-16` dependency).
+
+Adjacent findings (documented for the baseline-repair workstream, `R-13`): `create_checkout_order`
+has **no definition anywhere in the repo** (no repo callers found); `apply_coupon_checkout` and
+`rollback_committed_reservation` exist only in the native-side set (no edge-function/app callers);
+`commit_checkout_order` **is** recovered in `20261017200000` (its internals call `commit_inventory`).
+The authoritative apply path stays root `supabase/migrations/`; the native-side folder is a stale
+subset and must not be replayed.

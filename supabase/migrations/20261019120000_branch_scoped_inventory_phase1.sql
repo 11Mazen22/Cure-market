@@ -8,8 +8,10 @@
 --   * explicit operator approval for the live apply.
 --
 -- WHY ADDITIVE TRIGGERS, NOT FUNCTION REWRITES: `commit_inventory` and several
--- sibling inventory RPCs have no repo-side definition (remote-only drift,
--- tracked as B-04). Rewriting their bodies from memory would be unsafe.
+-- sibling inventory RPCs have no ROOT repo-side definition (remote-only drift,
+-- tracked as B-04; a stale May-2026 native-side copy exists, and the current remote
+-- body is captured in 20261019130000_capture_commit_inventory_ddl.sql). Rewriting
+-- their bodies from memory would be unsafe.
 -- Instead this migration only adds columns + BEFORE INSERT/UPDATE triggers, so
 -- every existing writer (commit_inventory, commit_checkout_order,
 -- adjust_inventory, release_inventory, rollback_committed_reservation) keeps

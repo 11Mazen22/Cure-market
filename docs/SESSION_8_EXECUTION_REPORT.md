@@ -144,16 +144,98 @@ URL with placeholder password; `your-super-secret-jwt-key` placeholder; `invalid
 | Fresh repository | `https://github.com/11Mazen22/White-ecommerce-project-clean` (private) |
 | Legacy repository (archived) | `https://github.com/11Mazen22/White-ecommerce-project-legacy` |
 
-## 4. Session-8 workstreams remaining (pending)
+## 4. Session-8 continuation (W2–W6) — executed this pass
 
-1. **W2** — `B-04`/`B-05` deployed-vs-local edge-function drift diff (deployed sources staged at
-   `C:\Users\mazen\AppData\Local\Temp\opencode\sf8-deployed\`).
-2. **W3** — `R-15` reset-script and `R-16` branch-scoped-inventory local reviews.
-3. **W4** — `B-01`/`B-02` evidence refresh (backup/staging posture; no credentials/tools changed).
-4. **W5** — `SESSION_HANDOFF.md` value-free classification (structure/lengths only; operator
-   vault/rotate remains the lasting fix).
-5. **W6** — Documentation pass + quality-gate battery re-run (lint / build / suites) and journey
-   status (still 0/17 — no staging).
+All read-only / local-only; no push, deployment, or live-DB mutation was performed.
+
+### 4.1 W2 — `B-04`/`B-05` edge-function drift (verified + reconciled repo-side)
+
+- **Deployment freshness proven** (Supabase MCP + linked CLI, read-only): all 12 deployed function
+  sources plus `_shared/embeddings.ts`, `track-order/customerCancellation.ts`, root `import_map.json`,
+  and `process-return/deno.json` were re-downloaded and SHA-256-compared against the session-8
+  snapshot — **16/16 match, 0 mismatches** (`sf8-deployed` is authoritative).
+- **Full per-object drift inventory** (16 deployed files vs repo): **8 IDENTICAL**
+  (`admin-privileged-actions`, `generate-embeddings`, `process-return/index.ts` + `deno.json`,
+  `search-intelligence`, `validate-coupon`, `_shared/embeddings.ts`, `driver-location` after restore);
+  **4 DIFFERS** (`create-order`, `track-order`, `cancel-order`, `sms-campaign-worker` — local
+  revisions ahead; the sms diff is comments only); **4 REMOTE-ONLY** (`resolve-permissions`,
+  `capture-railway-openwebui-backup`, `track-order/customerCancellation.ts`, root `import_map.json`).
+  Local-only (never deployed): `ai-gateway`, `delete-own-account`, `email-webhook`, `main`,
+  `notification-worker`, `Dockerfile`, `process-return/.npmrc`, `track-order.test.cjs`.
+- **Blob lineage (originals repo):** `driver-location` deployed blob `dd8e3b8` = committed `5fad0f65`
+  (Oct-3), **regressed** by `9c8a73d6` (Oct-16 consolidation); `create-order` `bdb515c` = `71948f66`;
+  `track-order` `4f85f6b` = `0d8e0c01`; `cancel-order` `6f6b508` exists **only** in production (no
+  repo blob — deployed from an uncommitted tree); `sms` `25cd92a` in the originals repo (commonly
+  comment-only drift).
+- **Corrective change applied (unpushed):** `supabase/functions/driver-location/index.ts` restored to
+  the production-proven `dd8e3b8` blob (anti-spoofing/plausibility gates + `responded_at` scoping);
+  hash verified; repo gates re-run green. This removes the one **security-relevant** regression.
+- **Remote-only sources captured** to the evidence area (NOT added to the repo — deploy/reconcile
+  decision remains with the operator): `resolve-permissions` (calls `resolve_permissions()` — **absent
+  from every live schema → dead endpoint, no app callers**), `capture-railway-openwebui-backup`
+  (410 “Migration transfer closed” tombstone — inert), `customerCancellation.ts`, `import_map.json`.
+- **`B-05` (track-order) — evidence complete:** deployed v14 source reviewed (owner-JWT **or**
+  128-bit QR-token scoping; guest path status-only; constant-time token compare; 90-second GPS
+  staleness gate) — no auth divergence from the repo source. Regression suite extended to
+  **6/6 PASS** (`node --test supabase/functions/track-order/track-order.test.cjs`). Flagged for
+  product review: the deployed revision accepts driver pings in `driver_accepted` status whereas the
+  repo revision restricts them to `out_for_delivery`.
+- **`R-16` dependency reconciled:** `commit_inventory` — created remotely by `20261004093004` — has
+  **no root-migration definition** (stale May-2026 copy only under
+  `apps/shopper-native/supabase/migrations/`). The current remote definition (uuid signature,
+  hardened ACLs; body independently cross-checked against the native copy — logic-identical) is
+  captured verbatim into a prepared, **unapplied** migration
+  (`supabase/migrations/20261019130000_capture_commit_inventory_ddl.sql`; a no-op if applied to the
+  live project; closes the definition gap for fresh builds). Live `branch_inventory_summary`
+  confirmed absent (phase-1 migration not applied).
+- **Evidence package:**
+  `C:\Users\mazen\AppData\Local\WhiteTemplate-Backups\github-replacement-20261019\edge-function-drift-20261019\`
+  — deployed sources, 16-row SHA-256 manifest, 12 raw-byte patches, remote inventory, README.
+
+### 4.2 W3 — `R-15` / `R-16` local reviews (non-destructive)
+
+- **`R-15`:** live re-checks — all **66** truncate targets resolve (0 missing); **0** truncate
+  triggers; `cron.job` business jobs 6–11 **inactive** (only the hourly history-cleanup job is
+  active). The hard gate (env-scoped acks; live additionally requires the 64-hex recovery SHA-256 +
+  owner-approval reference), FK-hygiene pre-update (`inventory_reservations.order_id` nulled;
+  `coupon_redemptions` in Block A), single-transaction design, and TRUNCATE-without-`CASCADE`
+  safety re-read in full. Execution remains blocked by `B-01` + `B-02` **by design**.
+- **`R-16`:** phase-1 migration + staging test re-reviewed (additive BEFORE-insert/update triggers
+  only; SECURITY DEFINER with pinned `search_path`; staff-gated read-only summary RPC; staging test
+  wraps all writes in a rollback). Remains **prepared, unapplied**; apply is gated on staging +
+  approval.
+
+### 4.3 W4 — `B-01` / `B-02` evidence refresh
+
+- **`B-01`:** `scripts/backup/verify-backup-artifacts.ps1` re-run (read-only): **PASS, exit 0** —
+  22/22 objects, exact multiset (noata-ai-migration-backups 2, prescriptions 5, receipts 15);
+  sealed archive `wl-snapshot-tree.zip` re-hashed = `49F74991…` (**exact match** to the approval
+  package). `pg_dump`/`psql`/Docker still absent; no DB credentials in this shell.
+- **`B-02`:** still no staging project (re-verified via management API: a single default branch,
+  `MIGRATIONS_FAILED`; no dev branch). Docker/Deno still absent. Checklist updated in
+  `STAGING_ENVIRONMENT_PLAN.md` §1; no staging journeys executed (honest count below).
+
+### 4.4 W5 — handoff-material classification (value-free)
+
+- **`SESSION_HANDOFF.md`:** 3 identical copies (IMPL / originals / Master-Audit; absent in
+  App-Redesign), 402 B, sha256 `a149b367…`, 9 lines — **0 matches for URLs, `eyJ`, key-value pairs,
+  or any token-shaped content**; no credential values (the words “password/secret” appear only as
+  operator-instruction prose). No copy inside any snapshot or approval-package zip.
+- **`apps/shopper-native/assets/adi-registration.properties`:** 27 B, single line, 26 chars = 25
+  uppercase + 1 digit, no symbols/`=`/URL; added 2026-05-27 with native-app work; **unreferenced by
+  any code**; shape inconsistent with JWT/API-key classes → classified **low-risk registration
+  identifier**; operator to confirm origin; remove/rotate only if it proves to be a live credential.
+- Legacy §9-D/§9-E (`SECURITY_CONTAINMENT_STATUS.md` §9) unchanged: read-only-copy string removal
+  and `SESSION_HANDOFF.md` vault/rotate remain operator steps.
+
+### 4.5 W6 — documentation pass + quality battery
+
+- Canonical docs updated in place (this report; blocker matrix; journey matrix; staging plan; reset
+  manifest; migration reconciliation; containment status; master status; release gate).
+- Quality battery re-run on this working state: **all green** — `lint` exit 0; web-logic **16/16**;
+  domain-prescriptions **15/15**; ai-gateway **117/117**; `track-order` **6/6**; strict secret scan
+  exit 0; `vite build` exit 0 (2 m 18 s); backup verifier exit 0 (22/22). Journeys stay
+  **0/17 executed** (no staging — stated honestly).
 
 ## 5. Status implications
 
@@ -163,3 +245,11 @@ URL with placeholder password; `your-super-secret-jwt-key` placeholder; `invalid
   §9-D read-only-copy string removal, §9-E handoff vault/rotate.
 - All release gates unchanged: **`NOT READY — BLOCKERS REMAIN`**; no deploy authorized or performed;
   no secret/PII value appears in this report.
+- **Battery (this pass, all exit 0):** `npm run lint` (typecheck + `check-no-secrets` +
+  `check-no-console` + `check-white-label`); `test:shopper-web` **16/16**; `test:domain-prescriptions`
+  **15/15**; `test:ai-gateway` **117/117**; `track-order` **6/6**; `check-no-secrets --strict`
+  exit 0 (7 known-benign infos); `vite build` exit 0 (2 m 18 s); `verify-backup-artifacts.ps1`
+  exit 0 (22/22 objects).
+- Working state: `driver-location` restoration, extended `track-order` tests, the prepared
+  `20261019130000` capture migration, and this documentation pass are committed **locally only
+  (unpushed)**; remote `main` remains `d3eaeab`.

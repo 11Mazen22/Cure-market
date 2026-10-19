@@ -1,6 +1,6 @@
 # Staging Environment Plan
 
-**Date:** 2026-10-18 (session 3 continuation program) · **session-6 update 2026-10-19** (still no staging project found; synthetic fixtures + branch test prepared)
+**Date:** 2026-10-18 (session 3 continuation program) · **session-6 update 2026-10-19** (still no staging project found; synthetic fixtures + branch test prepared) · **session-8 update 2026-10-19** (re-verified: no staging project/branch; Docker/deno/psql still absent; `commit_inventory` capture migration prepared)
 **Purpose:** a safe, isolated environment where the `SEC-012`/`SEC-014` migrations, edge-function
 verification, and the 17 user journeys can be executed and verified **before** anything touches the
 live project `gntpxffonjvnvadjclpl`.
@@ -21,7 +21,7 @@ anonymization.
 | `psql` / `pg_dump` client tools | **FAIL** | not installed; CLI can substitute for most flows. |
 | Live DB credentials in this shell | **BLOCKED (by policy)** | env vars (`SUPABASE_DB_PASSWORD`, `DATABASE_URL`, `PGPASSWORD`) intentionally unset; operator holds them. |
 | `B-01` verified backup | **BLOCKED** | see `SAFE_BACKUP_AND_RESTORE_RUNBOOK.md` — required *before* staging is seeded from live. |
-| Staging project exists | **NOT FOUND (session 6, 2026-10-19)** | No local link (`supabase/.temp/project-ref` absent), no `project_id` in `supabase/config.toml`, no staging env files. Owner approval required before provisioning (possible paid resource). |
+| Staging project exists | **NOT FOUND (re-verified session 8, 2026-10-19)** | No local link (`supabase/.temp/project-ref` absent), no `project_id` in `supabase/config.toml`, no staging env files; management-API branch list: only the default branch (`MIGRATIONS_FAILED`), no dev branch. Owner approval required before provisioning (possible paid resource). |
 | Synthetic fixtures + branch test | **PREPARED (session 6)** | `supabase/seed/staging_fixtures.sql` (env-guarded, idempotent, synthetic-only) and `supabase/tests/branch_scoped_inventory_staging.sql` (rolls back). **NOT RUN.** |
 
 Two viable paths; both end with the same test suite executing. Session-6 additions:
@@ -61,8 +61,10 @@ test like production. Costs one small Supabase project (free tier is fine; delet
    replay-safe from zero** because the applied `20261017201000_…hardening.sql` issues bare
    `ALTER POLICY` statements for policies that exist only in the live DB (remote-only drift; tracked
    in `DATABASE_MIGRATION_RECONCILIATION.md`). Seeding from the dump reproduces live exactly, so
-   `supabase db push` then applies **only** the two new unapplied migrations
-   (`20261018120000`, `20261018120100`) — exactly the delta we need to test.
+   `supabase db push` then applies **only** the new unapplied migrations
+   (`20261018120000`, `20261018120100`, plus — once `R-16` is approved for staging — the branch
+   phase-1 `20261019120000`; `20261019130000` captures `commit_inventory` and is a no-op against any
+   project that already has it) — exactly the delta we need to test.
    *(A separate future workstream — "fresh replay validity" — should make the history replayable from
    zero using `supabase/recovery_baseline/02/03_*.sql` as a pre-seed; out of scope here.)*
 5. **Apply the delta:** `supabase db push` (or SQL editor with the two files in order).

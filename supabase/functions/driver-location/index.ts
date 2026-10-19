@@ -2,7 +2,9 @@
  * driver-location — Supabase Edge Function
  *
  * Receives a GPS ping from an authenticated driver and writes it to
- * public.driver_locations.
+ * public.driver_locations. Only the current accepted assignment for an
+ * out_for_delivery order can write. Mocked, stale, inaccurate, out-of-order,
+ * and implausible movement is rejected before the service-role insert.
  *
  * Called by:
  *   - apps/shopper-native/src/features/driver/api.ts  pushDriverLocation()
@@ -39,13 +41,12 @@
  *      from writing fake pings)
  *   4. An accepted delivery_assignment exists for (order_id, driver_id)
  *      (prevents pings for orders the driver is not assigned to)
- *   5. The order is out_for_delivery and still assigned to that driver
  *
  * Payload validation:
  *   - lat must be in [-90, 90]
  *   - lng must be in [-180, 180]
- *   - captured_at must not be more than 5 minutes in the future or 2 minutes
- *     old, so delayed/offline pings cannot masquerade as live data
+ *   - captured_at, if provided, must parse as a valid date and not be
+ *     more than 5 minutes in the future (clock skew guard)
  *
  * Idempotency: no deduplication — duplicate pings are inserted as separate
  * rows. The track-order function always reads the latest by captured_at, so
@@ -63,7 +64,16 @@ const CORS_HEADERS = {
 
 /** Maximum allowed clock skew for captured_at (5 minutes). */
 const MAX_FUTURE_MS = 5 * 60 * 1000;
-const MAX_PING_AGE_MS = 2 * 60 * 1000;
+const MAX_LOCATION_AGE_MS = 2 * 60 * 1000;
+const MAX_PLAUSIBLE_SPEED_KMH = 180;
+
+function distanceMeters(aLat: number, aLng: number, bLat: number, bLng: number): number {
+  const radians = Math.PI / 180;
+  const dLat = (bLat - aLat) * radians;
+  const dLng = (bLng - aLng) * radians;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * radians) * Math.cos(bLat * radians) * Math.sin(dLng / 2) ** 2;
+  return 12_742_000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -123,6 +133,7 @@ Deno.serve(async (req: Request) => {
     accuracy_meters,
     speed_kmh,
     heading,
+    mocked,
     // battery_level intentionally accepted and discarded (web-only field)
     captured_at: capturedAtRaw,
   } = body as {
@@ -133,6 +144,7 @@ Deno.serve(async (req: Request) => {
     accuracy_meters?: unknown;
     speed_kmh?:       unknown;
     heading?:         unknown;
+    mocked?:          unknown;
     battery_level?:   unknown;
     captured_at?:     unknown;
   };
@@ -150,6 +162,13 @@ Deno.serve(async (req: Request) => {
   if (!isFiniteNumber(lng) || lng < -180 || lng > 180) {
     return json({ error: "lng must be a finite number in [-180, 180]" }, 400);
   }
+  if (mocked === true) return json({ error: "Mock location is not accepted" }, 422);
+  if (!isFiniteNumber(accuracy_meters) || accuracy_meters < 0 || accuracy_meters > 250) {
+    return json({ error: "Location accuracy is insufficient" }, 422);
+  }
+  if (isFiniteNumber(speed_kmh) && (speed_kmh < 0 || speed_kmh > MAX_PLAUSIBLE_SPEED_KMH)) {
+    return json({ error: "Implausible reported speed" }, 422);
+  }
 
   // Resolve captured_at — use provided value if valid, otherwise now().
   let capturedAt: string;
@@ -161,12 +180,12 @@ Deno.serve(async (req: Request) => {
     if (parsed > Date.now() + MAX_FUTURE_MS) {
       return json({ error: "captured_at must not be more than 5 minutes in the future" }, 400);
     }
-    if (parsed < Date.now() - MAX_PING_AGE_MS) {
-      return json({ error: "captured_at is too old" }, 400);
-    }
     capturedAt = new Date(parsed).toISOString();
   } else {
     capturedAt = new Date().toISOString();
+  }
+  if (Date.now() - Date.parse(capturedAt) > MAX_LOCATION_AGE_MS) {
+    return json({ error: "Location is too old" }, 422);
   }
 
   // Sanitise optional numeric fields — null if absent or non-finite.
@@ -204,10 +223,13 @@ Deno.serve(async (req: Request) => {
 
   const { data: assignment, error: assignmentError } = await adminClient
     .from("delivery_assignments")
-    .select("id")
+    .select("id,responded_at")
     .eq("order_id",        order_id.trim())
     .eq("driver_id",       user.id)
     .eq("response_status", "accepted")
+    .is("superseded_at", null)
+    .is("delivered_at", null)
+    .limit(1)
     .maybeSingle();
 
   if (assignmentError) {
@@ -219,12 +241,32 @@ Deno.serve(async (req: Request) => {
 
   const { data: order, error: orderError } = await adminClient
     .from("orders")
-    .select("status, assigned_driver_id")
+    .select("status,assigned_driver_id")
     .eq("id", order_id.trim())
     .maybeSingle();
-  if (orderError) return json({ error: "Could not verify order" }, 500);
-  if (!order || order.status !== "out_for_delivery" || order.assigned_driver_id !== user.id) {
-    return json({ error: "Location sharing is not active for this order" }, 403);
+  if (orderError) return json({ error: "Could not verify active delivery" }, 500);
+  // Pharmacy-arrival fixes stay private until pickup; customer RLS is stage-scoped.
+  if (!order || !["driver_accepted", "out_for_delivery"].includes(order.status) || order.assigned_driver_id !== user.id) {
+    return json({ error: "Location sharing is only allowed for an active delivery" }, 403);
+  }
+
+  const { data: lastPing, error: lastPingError } = await adminClient
+    .from("driver_locations")
+    .select("lat,lng,captured_at")
+    .eq("order_id", order_id.trim())
+    .eq("driver_id", user.id)
+    .gte("captured_at", assignment.responded_at ?? "1970-01-01T00:00:00Z")
+    .order("captured_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (lastPingError) return json({ error: "Could not verify location sequence" }, 500);
+  if (lastPing) {
+    const elapsedMs = Date.parse(capturedAt) - Date.parse(lastPing.captured_at);
+    if (elapsedMs < 0) return json({ error: "Out-of-order location" }, 409);
+    const meters = distanceMeters(lastPing.lat, lastPing.lng, lat, lng);
+    if (meters > 100 && (elapsedMs === 0 || (meters / Math.max(elapsedMs, 1000)) * 3600 > MAX_PLAUSIBLE_SPEED_KMH)) {
+      return json({ error: "Implausible location jump" }, 422);
+    }
   }
 
   // ── Insert location ping ─────────────────────────────────────────────────────

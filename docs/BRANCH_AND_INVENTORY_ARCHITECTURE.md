@@ -6,8 +6,9 @@ required). TRUE per-branch stock allocation remains Phase 2.
 **Assessment date:** 2026-10-19 (session 5 live verification: 6 branches, 24 delivery zones, 8,283
 `inventory_state` rows, RPC signatures; **session-6 deltas:** 30 live orders are branch-tagged across 5
 branches (+2 unassigned); all staff `profiles.branch_id` are NULL (admin 4, driver 4, pharmacist 2 —
-zero branch assignments); `commit_inventory` has **no repo-side definition** (remote-only drift, B-04) —
-which is why Phase 1 uses additive triggers instead of function rewrites).
+zero branch assignments); `commit_inventory` has **no root repo-side definition** (remote-only drift,
+B-04; current remote body captured session 8 in `20261019130000_capture_commit_inventory_ddl.sql` —
+prepared, unapplied) — which is why Phase 1 uses additive triggers instead of function rewrites).
 **Related:** `MASTER_REQUIREMENTS_RECONCILIATION.md` §8 · `RESET_DATA_MANIFEST.md` ·
 `DATABASE_MIGRATION_RECONCILIATION.md` · `SESSION_6_EXECUTION_REPORT.md` §7.
 **Session-6 artifacts:** `supabase/migrations/20261019120000_branch_scoped_inventory_phase1.sql`

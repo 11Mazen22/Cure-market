@@ -118,6 +118,7 @@ test('an authenticated owner retains full tracking without a QR token', async ()
   assert.deepEqual({ ...result.body.order.destination }, order.customer_address);
   assert.equal(result.body.order.customer_lat, order.customer_lat);
   assert.ok(selections[0].includes('customer_address'));
+  assert.doesNotMatch(JSON.stringify(result.body), /qr_token/);
 });
 
 test('another signed-in customer with the QR token remains status-only', async () => {
@@ -133,4 +134,26 @@ test('an order ID or incorrect token cannot access tracking', async () => {
   assert.equal((await invoke(handler, undefined, 'Bearer anon')).status, 401);
   assert.equal((await invoke(handler, 'b'.repeat(32), 'Bearer anon')).status, 404);
   assert.equal((await invoke(handler, 'short', 'Bearer anon')).status, 401);
+});
+
+test('a signed-in non-owner without a token cannot read tracking', async () => {
+  const { handler, selections } = createHandler();
+  const result = await invoke(handler, undefined, 'Bearer other');
+  assert.equal(result.status, 404);
+  assert.deepEqual(selections, [[
+    'id',
+    'status',
+    'customer_address',
+    'customer_lat',
+    'customer_lng',
+    'assigned_driver_id',
+  ]]);
+});
+
+test('a guest token never unlocks driver or location data', async () => {
+  const { handler } = createHandler();
+  const result = await invoke(handler, qrToken, 'Bearer anon');
+  assert.equal(result.body.driver, null);
+  assert.equal(result.body.location, null);
+  assert.equal(result.body.last_location_at, undefined);
 });

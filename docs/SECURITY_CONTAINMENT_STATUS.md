@@ -324,8 +324,17 @@ executed and verified:
   (details: `SESSION_8_EXECUTION_REPORT.md` §3).
 - **Still open from §9:** **A** — legacy repository **deletion** remains the operator step (the local
   token still lacks `delete_repo`; the archive keeps the history readable-only meanwhile); **D** — the
-  read-only copies still carry the legacy strings; **E** — `SESSION_HANDOFF.md` vault/rotate. Also
-  carried: the token-like value in `apps/shopper-native/assets/adi-registration.properties`
-  (unreferenced) — confirm it is not a live credential; remove + rotate if it is.
+  read-only copies still carry the legacy strings; **E** — `SESSION_HANDOFF.md` vault/rotate.
+- **Session-8 continuation (value-free classifications):**
+  - `SESSION_HANDOFF.md` — 3 identical copies (IMPL / originals / Master-Audit; absent in
+    App-Redesign), 402 B, sha256 `a149b367…`, 9 lines; **no URL/`eyJ`/credential-value content**
+    (operator-instruction prose only); no copy inside any snapshot or approval-package zip.
+  - `apps/shopper-native/assets/adi-registration.properties` — 27 B single line, 26 chars = 25
+    uppercase + 1 digit, no symbols/`=`/URL; added 2026-05-27 with native-app work; **unreferenced by
+    any code**; shape inconsistent with JWT/API-key classes → classified **low-risk registration
+    identifier**; operator to confirm origin; remove/rotate only if it proves to be a live credential.
+  - Sealed archive re-hashed (`wl-snapshot-tree.zip` = `49F74991…`, exact match); backup verifier
+    re-run PASS (22/22 objects); edge-function drift matrix + `driver-location` restoration recorded
+    (`SESSION_8_EXECUTION_REPORT.md` §4).
 - **Caution:** do not push from any old local copy (e.g. `I:\White-template`) — its remote redirects
   to the archived legacy repository (pushes will be rejected, but avoid surprises).

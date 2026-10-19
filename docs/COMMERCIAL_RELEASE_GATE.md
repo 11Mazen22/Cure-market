@@ -8,7 +8,10 @@ prepared, evidence hardened; **no gate upgrade** — `B-01`/`B-02` still open) �
 session 6 2026-10-19 (credential re-scan, reset r3 FK fixes, branch phase-1 prepared, admin branch
 filter shipped; **no gate upgrade** — `B-01`/`B-02`/`R-10` still open) · re-affirmed session 7
 2026-10-19 (fingerprint-only credential census, forged-token reclassification, repo secrets gate in
-`lint`; **no gate upgrade** — `B-01`/`B-02`/`R-10` still open)
+`lint`; **no gate upgrade** — `B-01`/`B-02`/`R-10` still open) · re-affirmed session-8 continuation
+2026-10-19 (edge-function drift matrix + `driver-location` security regression restored; `B-05`
+evidence completed with 6/6 tests; `R-15`/`R-16` reviews; **no gate upgrade** —
+`B-01`/`B-02`/`R-10` still open)
 **Decision:** **ALL GATES DENIED — overall status `NOT READY — BLOCKERS REMAIN`**
 **Rule:** a gate may be granted only when every prerequisite row below shows Verified evidence
 referenced in this docs set. No gate is granted on the basis of prior self-reported claims alone

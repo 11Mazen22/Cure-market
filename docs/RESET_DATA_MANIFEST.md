@@ -22,7 +22,7 @@ notification templates, cron definitions, and platform configuration. This manif
 authoritative inventory + classification that a future reset will follow, and the audit trail for
 why the original script must not be run as-is.
 
-### 1.1 Session-6 live audit (2026-10-19, read-only) — script revision r3
+### 1.1 Session-6 live audit (2026-10-19, read-only) — script revision r3 (re-verified session 8: 66/66 truncate targets resolve, 0 truncate triggers, business cron inactive; not executed)
 
 **FK integrity.** All 79 relation names in Blocks A/B/C resolve on the live schema. Exactly two FK
 references pointed from *outside* a truncated block *into* Block A — these would make the default-scope
