@@ -1,0 +1,70 @@
+# CRITICAL USER JOURNEY MATRIX
+
+**Assessment date:** 2026-10-17; session-3 continuation updates 2026-10-18 (corrections + fix-pending statuses); **session-5 updates 2026-10-19** (returns/prescriptions consoles + reset-script staleness; statuses unchanged) · **session-6 update 2026-10-19** (reset r3 + branch filter + staging fixtures/tests prepared; **statuses unchanged — 0/17 executed**, staging still absent)
+**Workspace:** `I:\White-template-Implementation-Isolated` · **Live DB:** `gntpxffonjvnvadjclpl` (read-only)
+**Methodology note:** This repository has **no E2E framework** (no Playwright/Cypress in any
+`package.json`) and **no staging database**. Executing write-journeys directly against
+`gntpxffonjvnvadjclpl` would mutate live pharmacy business data and is prohibited by the program
+contract. Therefore every journey below is graded on the highest evidence tiers actually available:
+static code verification, live read-only DB catalog checks, unit/integration tests, and
+build/typecheck results — with runtime execution honestly marked `NOT RUN` where it has not been
+executed. Upgrade path: provision a staging instance — full plan in `STAGING_ENVIRONMENT_PLAN.md`
+(seed from the verified dump once `B-01` closes; see also `SAFE_BACKUP_AND_RESTORE_RUNBOOK.md`
+§4.3), then replay these journeys there.
+
+Status vocabulary: **PASS** (executed + observed) · **FAIL** (executed + broken) · **BLOCKED**
+(cannot execute in this environment) · **NOT RUN** (never executed; static evidence only).
+
+---
+
+## 1. Journey matrix
+
+| ID | Journey | Actor | Entry points | Backing implementation (verified by inspection) | Live DB objects (read-only checks) | Test coverage | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `UJ-01` | Browse home / catalog / categories | Visitor | Web `/`, `/products`, `/categories`, `/categories/:id`, `/offers`; Native home/catalog | `apps/shopper-web/src/app/pages/**`; catalog context + hooks; native screens under `apps/shopper-native/src` | `get_catalog_light` anon-executable read-only RPC; products = 8283 rows | none automated (unit tests do not cover catalog fetch) | **NOT RUN** |
+| `UJ-02` | Search products (text + fuzzy + popular) | Visitor | Web `/products?q=…`; Native search screen | search hooks; SEO `shouldNoindexRoute` handles query URLs | `search_products`, `search_products_fuzzy`, `get_popular_searches` anon-executable; no dynamic SQL in bodies | none automated | **NOT RUN** |
+| `UJ-03` | Product detail + stock visibility | Visitor | Web `/products/:id`; Native product screen | product detail pages; `validate_inventory` anon RPC for stock checks | `validate_inventory` anon-executable read-only | none automated | **NOT RUN** |
+| `UJ-04` | Register / login / password reset | Customer | Web `/login`, `/register`, `/forgot-password`, `/reset-password`, `/auth/callback`; Native auth screens | auth context; protected routes (`ProtectedRoute`) | `handle_new_user` trigger creates profiles; `auth.users` FKs: 0 blocking (38 CASCADE / 42 SET NULL); profiles = 23 | none automated | **NOT RUN** |
+| `UJ-05` | Cart management | Customer | Web `/cart`; Native cart | client-side cart context (no server state until checkout) | — | none automated | **NOT RUN** |
+| `UJ-06` | Checkout & order placement | Customer | Web `/checkout`; Native checkout | checkout flow + `create-order` edge function; `reserve_inventory` RPC (now rejects unauthenticated calls) | orders = 30; `reserve_inventory` hardened (SEC-003 fix confirmed live) | none automated | **NOT RUN** (write-journey vs live data) |
+| `UJ-07` | Payment (manual transfer / COD) | Customer | Checkout step | `enableManualPayments` flag; payment callback `process_payment_callback` is service-role-only | function ACL verified service-only | none automated | **NOT RUN** |
+| `UJ-08` | Order tracking (public) | Customer | Web `/track/:orderId`; Native tracking | `track-order` edge function — `verify_jwt=false` by design; **session-3 source review: PASS** (owner-JWT or 128-bit QR-token scoping; guest path returns status only); deployed revision remains unverified (`B-04`) | edge functions list live; `orders.qr_token`/geo columns confirmed | none automated | **NOT RUN — deployed-revision check open (`B-05`/`B-04`)** |
+| `UJ-09` | Return request | Customer → Staff | Web `/returns`; **NEW session 5: admin console `/admin/returns`** (queue buckets, item inspection, timeline, refunds); `process-return` edge function | `process-return` v8 ACTIVE, `verify_jwt=true`; body enforces `auth.getUser()` + staff role check (re-confirmed live); console actions gated by `returnsWorkflow.ts` role/status rules | deployed v8; `return_*` tables staff-RLS (live) | **NEW:** web logic suite `returnsWorkflow.test.ts` **12/12 PASS** | **NOT RUN** (static hardening verified; console runtime pending staging) |
+| `UJ-10` | Prescription upload & pharmacist review | Customer → Pharmacist | **NEW session 5: customer web `/prescriptions`** (upload + UI consent + status + signed-URL preview + delete pending); web `/admin/prescriptions` (PharmacistAndAbove); Native prescription screens | storage policy `TO authenticated`; `enablePrescriptions` flag; server guard trigger enforces review invariants (approved requires the object in the bucket; rejected requires a reason ≥3 chars) — verified in `20261017200000` §§404–457 | prescriptions = 7; review history = 10; storage policy re-verified | **NEW:** `domain-prescriptions` suite **15/15 PASS** (validation/reference/workflow) | **NOT RUN** (end-to-end pending staging) |
+| `UJ-11` | Special-order (enquiry form) | Customer (signed-in) | Web `/special-orders` | **CORRECTED (session 3):** the `special_order_requests` INSERT policy is **authenticated-only** (`WITH CHECK (auth.uid() IS NOT NULL AND (user_id IS NULL OR user_id = auth.uid()))`) — there is **no anonymous insert path**; the earlier `WITH CHECK (true)` claim was inaccurate (see `REMAINING_BLOCKERS_AND_RISKS.md` AR-04 correction) | policy verified live; client path `specialOrdersApi.ts` requires a session | none automated | **NOT RUN** |
+| `UJ-12` | Loyalty points / referrals | Customer | Web `/profile`; Native profile | `earn_loyalty_points`, `apply_campaign_bonus`, `create_referral_reward` all gate on `is_admin()` where required (verified live); anon EXECUTE absent | function bodies verified | none automated | **NOT RUN** |
+| `UJ-13` | Coupon application at checkout | Customer | Checkout promo field | `validate-coupon` edge function + `validate_coupon` RPC (unaffected); **fix prepared (unapplied):** drop the authenticated-wide coupon read policy (`SEC-012` → `supabase/migrations/20261018120000_…`, plan in `SECURITY_REMEDIATION_PLAN.md` §3) | policy verified live; migration prepared | none automated | **NOT RUN — fix prepared, awaiting authorization (`B-03`)** |
+| `UJ-14` | Admin/ops console (orders, products, staff, promotions, prescriptions; **NEW session 5: returns, audit log, branches**) | Staff/Admin | Web `/admin/**` with role components (`AdminOnly`, `ManagerAndAbove`, `PharmacistAndAbove`) | role helpers (`is_admin`, `is_manager`, `has_permission`) hardened + 38 RLS policies retargeted `TO authenticated` (verified live); new pages read via staff RLS; audit page reads `admin_audit_log` (96 rows live) | policies + function bodies verified | none automated (new pages build/typecheck-gated) | **NOT RUN** |
+| `UJ-15` | Driver application & delivery updates | Driver | Web `/driver`; Native driver screens | `enableDriverApplication` flag; driver RPCs authenticated-only; location cleanup cron inactive | cron 6,7,9,10,11 inactive verified | none automated | **NOT RUN** |
+| `UJ-16` | Notifications (in-app + push) | Customer | Web `/notifications`; Native notifications | `broadcast_notification` manager-gated; `notification_unread_count` self-or-manager; `notification-worker` **local-only (not deployed) — drift `SEC-016`** | notifications = 924; function bodies verified | none automated | **NOT RUN** |
+| `UJ-17` | White-label provisioning of a new merchant instance | Operator | env vars / `app.json extra.merchant` / `merchant.config.example.json` | `resolveMerchantBrandConfig` + loaders (code-verified; docs rewritten this audit); **hardened `check-white-label.mjs` gate passes (exit `0`, 40 strict surfaces)**; session-3 continuation closed `slug`/EAS/Firebase/dev-script stragglers | — | `apps/shopper-native/src/__tests__/whiteLabel.test.ts` — **PASS as part of 12/12 suites / 162/162 tests** (re-run 2026-10-18 continuation) | **NOT RUN (E2E provisioning not executed; unit layer verified)** |
+| `UJ-18` | Reset to clean merchant state + demo seed | Operator | **Session 5:** original script found **STALE** (24 legacy objects absent live — `RESET_DATA_MANIFEST.md` §4); superseded by the reconciled manifest + `supabase/seed/merchant_clean_reset_v2_prepared.sql` (hard-gated; **never executed**) | v2: session-variable gate, TRUNCATE without CASCADE, blocks A/B/C per merchant decision | exact pre-reset counts recorded 2026-10-19 (`RESET_DATA_MANIFEST.md` §2) | none | **BLOCKED** — backup gate closed (`B-01`) + staging dry-run (`B-02`) required before any execution |
+| `UJ-19` | Database backup & restore | Operator | `pg_dump -Fc` / `pg_restore` | runbook written | — | none | **BLOCKED** — no `pg_dump`/credentials in this environment |
+
+## 2. Aggregate view
+
+| Dimension | Count |
+| :--- | :--- |
+| Journeys PASS (executed) | **0** |
+| Journeys FAIL (executed, broken) | **0** |
+| Journeys NOT RUN (static evidence present) | 17 |
+| Journeys BLOCKED | 2 |
+| Journeys with an open security/business finding | 3 (`UJ-08` deployed-revision check `B-05`/`B-04`; `UJ-13` `SEC-012` fix prepared, awaiting authorization; `UJ-16` edge drift `B-04`) — plus `UJ-18` reset-script staleness (superseded by manifest + prepared v2; execution still gate-closed) |
+
+## 3. Release-gate implications
+
+- **No journey may be reported as PASS until executed at least once end-to-end** on a disposable
+  staging instance. The journey matrix therefore caps the overall readiness at
+  `NOT READY — BLOCKERS REMAIN` even if all static checks pass.
+- Execution plan in place (`STAGING_ENVIRONMENT_PLAN.md`): preferred path is a cloud staging project
+  seeded from the future verified `B-01` dump — do **not** replay migrations from zero (see `R-13`).
+- Recommendation before any demo: restore the (future) verified dump into a scratch Supabase
+  project, seed demo data, and replay `UJ-01 … UJ-16` there; only then revise statuses.
+
+## 4. Execution evidence to record per journey when run
+
+1. Timestamp + operator + environment (staging ref).
+2. Command or click-path used.
+3. Observed result (screenshot or response excerpt; **no PII/secrets**).
+4. Any console/network error.
+5. For write journeys: post-run row-count delta on the staging DB only.

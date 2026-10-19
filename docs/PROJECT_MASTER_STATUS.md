@@ -1,0 +1,238 @@
+# PROJECT MASTER STATUS
+
+**Current overall status:** `NOT READY — BLOCKERS REMAIN`
+**Assessment date:** 2026-10-17; session-2 verification pass 2026-10-18; session-3 identity rebrand + **session-3 continuation** (security prep, containment, staging plan) 2026-10-18; **session 4** (Fanar AI platform — gateway + Auto mode, all 23 models registered) 2026-10-18; **session 5** (master requirements reconciliation + web prescriptions / admin returns / audit / branches + reset manifest) 2026-10-19; **session 6** (credential re-scan; backup artifacts re-verified + backup/verify scripts; reset-script r3 FK fixes + stronger gates; branch-scoped inventory phase 1 prepared; admin orders branch filter shipped; staging fixtures/tests prepared) 2026-10-19; **session 7** (fingerprint-only credential census across all 4 workspaces + read-only git-history queries; forged-token reclassification; repo secrets gate added to `lint`) 2026-10-19 · **Auditor role:** independent re-audit pass (prior claims re-derived, not trusted)
+**Workspace:** `I:\White-template-Implementation-Isolated` (NOT a git repo; changes uncommitted — see `R-01`)
+**Live DB:** `gntpxffonjvnvadjclpl` (`Motahheda Pharmacy`) — accessed **read-only** throughout
+
+**Session 6 (2026-10-19) headline:** every locally executable workstream closed out with green gates —
+`npm run lint` (typecheck + no-console + white-label) PASS, `npm run build` PASS, tests 16/16 (web) +
+15/15 (domain) + 117/117 (AI gateway), storage-archive multiset re-verification PASS — but **no gate
+upgrade**: `B-01` (no full dump/restore; client tools + credentials still absent), `B-02` (no staging
+project found), `R-10` (legacy-token revocation is operator-side), and the reset/journey gates remain as
+before. Full evidence: `SESSION_6_EXECUTION_REPORT.md`.
+
+**Session 7 (2026-10-19) headline:** credential classification census completed with a value-free,
+fingerprint-only methodology (no secret ever printed): the session-3 “3 authenticated legacy
+tokens” are reclassified as **one forged test JWT** (nil-UUID subject; invalid-signature comment in
+source); the legacy `anon` keys are public-by-design (one project domain no longer resolves; one
+environment unlocatable — most plausibly a local/self-hosted instance from 2026-08-29);
+`.env.example` placeholders verified across all 11 revisions; strict scans of the read-only copies
+show 13 / 13 / 7 remaining findings (original / master-audit / app-redesign — the legacy dev
+scripts). A new repo-side gate `scripts/check-no-secrets.mjs` is wired into `npm run lint` (+
+`npm run scan:secrets`) and passes here. **No gate upgrade** — `R-10`/`SEC-019` remain
+**BLOCKED — operator action** (repo history/visibility, legacy-environment contingency, removal in
+the read-only copies, `SESSION_HANDOFF.md` vaulting). Evidence: `SECURITY_CONTAINMENT_STATUS.md` +
+`docs/security-evidence/`.
+
+---
+
+## 1. Executive summary
+
+The database security remediation, migration reconciliation, and mobile redesign integration claims
+from the prior run **substantially hold up under independent re-verification**: live catalog queries
+confirm the hardened function ACLs, `pg_default_acl`, storage policies, `process-return` v8, the FK
+remediation, and the migration state. White-label handling, however, was **materially inaccurate**:
+several client surfaces shipped the live merchant domain/brand, the documented default identity did
+not exist in code, and the setup guide listed environment variables that do not exist. Those defects
+were fixed in the isolated workspace and the documentation was rewritten against source. A third pass
+(2026-10-18, session 3) removed the remaining live-merchant identity from the template: imagery, app
+identity, locale copy, promo code, storage keys, email templates (source), CORS defaults, seed branch
+names, and PWA/App-Link metadata now use the neutral **Cure Market / كيور ماركت** identity. The
+session-3 continuation pass then closed the last stragglers earlier checks had missed (`slug`, EAS
+`owner` + project id, Firebase `google-services.json`, dev scripts, a legacy `I:\United-Motaheda`
+path, `Code.gs`, App-Link assetlinks, internal `curemarket-*` ids) and **hardened the white-label
+gate** (broader patterns — singular/plural/slug/package/Motaheda variants — over 40 strict surfaces):
+**PASS / 0 FAIL / 0 backlog**.
+
+Two things keep the program from any gate upgrade: **(1)** there is still **no complete database
+backup + verified restore** — the destructive reset gate remains closed (`B-01`); and **(2)** there is
+**no staging environment**, so **zero critical user journeys have been executed end-to-end** (`B-02`).
+All quality gates that *can* run in this environment now pass (four workspace typechecks + the API
+typecheck, shopper-native Jest, API Jest, console gate, white-label gate, web build — §3).
+
+Session-3 continuation added four further deliverables without touching live systems: the two
+security findings are now **prepared as unapplied forward migrations** (`SEC-012`, `SEC-014` — with
+evidence, keep-list, rollback SQL and a test matrix) pending authorization (`B-03`); a **credential
+containment** pass cleaned and inventoried every exposure path across all four workspaces
+(`SECURITY_CONTAINMENT_STATUS.md`); and the **staging** + **workspace-preservation** plans are in
+place (`STAGING_ENVIRONMENT_PLAN.md`, `WORKSPACE_AND_PRESERVATION_PLAN.md`). `B-05` received a
+passing static source review; blockers `B-01`–`B-05` themselves remain unchanged.
+
+**Session 4** delivered the real Fanar AI platform requested by the operator — still with **zero
+live-system mutations**: a self-hosted `ai-gateway` Edge Function (13 modules) that is the single
+server-side entry for all AI traffic; **Auto mode only** (no model picker in any client); **all 23
+documented Fanar models registered** with evidence-based availability (14 routable from live 200s,
+5 registered-but-unauthorized kept visible with the provider's reason, 4 not probed); deterministic
+server-side retrieval (rule-based intent → read-only caller-scoped tools → grounded prompt) because
+the account is not authorized for tool/agentic models; web widget + admin operations page; native
+assistant screen; **117/117 gateway tests**; live adapter smoke **6/6 PASS**; web build and native
+**13/13 suites (173 tests)** green. The provider key stays server-side only
+(`supabase/functions/.env.local`, git-ignored). Deploying the gateway and the durable quota ledger
+remain **not run / not applied** pending authorization (see `SESSION_4_EXECUTION_REPORT.md`,
+`AI_FEATURE_ACCEPTANCE_MATRIX.md` §E).
+
+**Session 5** reconciled the entire master requirements list against the repository and every prior
+report (`MASTER_REQUIREMENTS_RECONCILIATION.md` — every master-prompt area graded PASS / NOT RUN /
+PARTIAL / BLOCKED / FAIL / UNVERIFIED with evidence), then continued implementation with **zero live
+mutations**: the **web customer prescription journey** (upload + UI-level consent + shared validation
++ derived `RX-` reference + status tracking + signed-URL preview + delete pending + realtime), the
+**admin Returns & Refunds console** (driven by the existing `process-return` engine, role/status-gated
+actions, item inspection, timeline, refund records), an **admin Audit log** page (platform-wide,
+action-filtered) and a **read-only Branches & Zones overview** (branches, zones, staff, 30-day order
+volume). Added 27 executable tests (15 domain + 12 web-logic) and seven canonical docs (prescription
+workflow design, branch & inventory architecture, reset data manifest, post-reset validation,
+analytics metric definitions, session report, reconciliation matrix). Key finding: the original
+merchant-reset SQL references a **legacy schema** (24 objects absent live) — it is superseded by the
+reconciled `RESET_DATA_MANIFEST.md` + a **prepared, gated, never-executed** v2 script
+(`merchant_clean_reset_v2_prepared.sql`); reset execution stays blocked behind `B-01`/`B-02`.
+All local gates pass (typecheck, no-console, white-label ×40 surfaces, build, both new suites).
+Blockers `B-01`–`B-05` and `R-01` remain unchanged.
+
+## 2. Verified state snapshot
+
+| Area | Status | Evidence |
+| :--- | :--- | :--- |
+| DB security posture (`anon` SECURITY DEFINER 63→5; default ACL; storage; search_path) | **VERIFIED** | Live catalog queries this session; `FINAL_INDEPENDENT_AUDIT.md` §1 A-04…A-08 |
+| SEC-002/003/004/005 live function bodies | **VERIFIED** | `pg_get_functiondef` re-read this session |
+| Migrations: 158 local, remote latest `20261017202000`, 7 remote-only reconciled | **VERIFIED** | Local file count + `schema_migrations`; `DATABASE_MIGRATION_RECONCILIATION.md` |
+| `auth.users` FKs: 0 blocking (38 CASCADE / 42 SET NULL) | **VERIFIED** | Live FK query |
+| Cron containment: jobs 6,7,9,10,11 inactive; 12 active | **VERIFIED** | Live `cron.job` |
+| `process-return` edge function v8 ACTIVE `verify_jwt=true` | **VERIFIED** | Live functions metadata |
+| Redesign integration (416/416 files byte-identical vs design workspace) | **VERIFIED** | Hash comparison this session; manifest inaccuracy noted (`A-01`) |
+| White-label identity (imagery, app identity, copy, promo, keys) | **FIXED (uncommitted, session 3) + stragglers closed (continuation)** | Full rebrand to Cure Market; hardened gate PASS over 40 strict surfaces; `slug`/EAS/Firebase/dev-scripts/`Code.gs`/assetlinks/ids fixed; `WHITE_LABEL_MERCHANT_SETUP.md` §10/§12 |
+| Security fixes `SEC-012`/`SEC-014` (live DB) | **PREPARED — NOT APPLIED** | `supabase/migrations/20261018120000_…` + `…120100_…`; evidence/rollback/test matrix in `SECURITY_REMEDIATION_PLAN.md`; awaiting authorization (`B-03`) |
+| Credential containment (all 4 workspaces + originals' git) | **VERIFIED here / operator actions open** | `SECURITY_CONTAINMENT_STATUS.md` (session-7 census): this workspace clean + repo secrets gate PASS in `lint`; read-only copies 13 / 13 / 7 strict findings (legacy dev scripts; public/non-usable classes only); GitHub-history decision + file removal + `SESSION_HANDOFF.md` vaulting pending (`R-10`) |
+| Legacy merchant copy — shipped surfaces | **FIXED (session 3, 2026-10-18)** | Native locales rebranded + grammar fixes; storage keys/promo renamed (`WL-007`, `WL-014` closed); internal residuals only (`WL-015`, §12) |
+| Backup: storage archive 22/22 SHA-256 | **VERIFIED** | Prior manifest; `SAFE_BACKUP_AND_RESTORE_RUNBOOK.md` §1 |
+| Backup: full DB dump + restore rehearsal | **BLOCKED** | `B-01`; runbook §2/§5 |
+| Critical user journeys executed E2E | **NOT RUN (0/17)** | `CRITICAL_USER_JOURNEY_MATRIX.md` §2 |
+| AI platform — `ai-gateway` (server-side single entry, Auto mode) | **BUILT + TESTED (uncommitted, session 4)** | 117/117 tests; `AI_ROUTING_ARCHITECTURE.md` |
+| AI provider — Fanar live integration | **VERIFIED (live)** | 22-probe evidence + adapter smoke 6/6; `AI_PROVIDER_INTEGRATION_REPORT.md` |
+| AI model registry — all 23 documented models | **REGISTERED — evidence-based** | 14 routable / 5 not-authorized (visible + reason) / 4 not-probed; `registry.ts` + `/admin/ai` |
+| AI surfaces (web widget, admin page, native screen) | **BUILT + GATED (uncommitted, session 4)** | web build exit 0; native 13/13 suites; flags `enableAiAssistant` |
+| AI production deployment | **NOT RUN** | awaiting authorization; live project untouched |
+| **session 5 —** web prescriptions / admin returns / audit / branches | **BUILT + GATED (uncommitted)** | build chunks emitted (`Prescriptions-*.js`, `ReturnsManager-*.js`); tests 15/15 + 12/12; `SESSION_5_EXECUTION_REPORT.md` |
+| **session 5 —** master requirements reconciliation | **COMPLETE — reconciled with evidence** | `MASTER_REQUIREMENTS_RECONCILIATION.md` (all phases, gates A–H) |
+| **session 5 —** reset seed script | **STALE → SUPERSEDED (prepared only)** | 24 legacy objects absent live (`RESET_DATA_MANIFEST.md` §4); gated v2 prepared, never executed |
+| **session 5 —** live validation evidence | **VERIFIED (read-only)** | exact counts, enums, RPC signatures, advisors refresh (2026-10-19) — `RESET_DATA_MANIFEST.md` §2, `POST_RESET_VALIDATION.md` §3 |
+
+## 3. Quality gates re-run in this audit (isolated workspace)
+
+| Check | Command | Result |
+| :--- | :--- | :--- |
+| design-tokens typecheck | `npx tsc -p packages/design-tokens/tsconfig.json --noEmit` | exit `0` |
+| ui-native typecheck | `npx tsc -p packages/ui-native/tsconfig.json --noEmit` | exit `0` |
+| shopper-native typecheck | `npx tsc -p apps/shopper-native/tsconfig.json --noEmit` | exit `0` |
+| shopper-web typecheck | `npx tsc -p apps/shopper-web/tsconfig.json --noEmit` | exit `0` (after fixing an unused-const defect introduced by the WL edit — see execution report; re-verified `npx tsc --noEmit` 2026-10-18 continuation) |
+| shopper-native tests | `npx jest --ci` in `apps/shopper-native` | `12/12` suites, `162/162` tests, exit `0` (re-run 2026-10-18 **continuation** after storage-key renames; 192.1 s) |
+| web console gate | `node scripts/check-no-console.mjs` | exit `0` — "No console statements found in src." |
+| white-label leak gate | `node scripts/check-white-label.mjs` | exit `0` — **40 strict surfaces PASS, 0 FAIL, 0 backlog** (session-3 continuation: patterns hardened for singular/slug/package/`Motaheda` variants; `WL-008`) |
+| web production build | `npm run build` in `apps/shopper-web` | exit `0` — built in 2m 2s after the session-3-continuation identity fixes; new hashed assets (`dist/…`) |
+| web console gate (re-run) | `node scripts/check-no-console.mjs` | exit `0` — "No console statements found in src." |
+| identity straggler scan (source scope) | `brand-stragglers.mjs` (counts only) | 0 unexpected hits — only intentional residuals (gate pattern registry, applied-migration comment; `WHITE_LABEL_MERCHANT_SETUP.md` §12) |
+| api tests (Prisma + Jest) | `npx jest --ci --runInBand --forceExit` in `apps/api` | exit `0` — `7/7` suites, `38/38` tests (450.8 s this run; ts-jest ESM compile is slow on this host) |
+| web dev-server smoke | `node_modules/vite/bin/vite.js --port 5182` + `Invoke-WebRequest` | HTML `200`, title `Cure Market — Online Store`; `/src/main.tsx` `200` (12,754 B); no stderr |
+| **session 4 —** ai-gateway tests | `npm run test:ai-gateway` | exit `0` — **`117/117`** tests (102 unit + 15 e2e), 6.8 s |
+| **session 4 —** Fanar live adapter smoke | `npm run smoke:ai-fanar` | **`6/6 PASS`** (live provider) — evidence JSON dated 2026-10-18 |
+| **session 4 —** shopper-native tests (re-run) | `npx jest` in `apps/shopper-native` | exit `0` — **`13/13` suites, `173/173` tests** (added assistant suite) |
+| **session 4 —** shopper-web typecheck (re-run) | `npm run typecheck` | exit `0` |
+| **session 4 —** shopper-web gates (re-run) | no-console + white-label | exit `0` / exit `0` (40 strict surfaces PASS) |
+| **session 4 —** shopper-web build (re-run) | `npm run build` | exit `0` — 1 m 1 s; `AiOperationsPage` chunk emitted |
+| **session 4 —** native typechecks (app + tests) | `npx tsc --noEmit` ×2 in `apps/shopper-native` | exit `0` / exit `0` |
+| **session 4 —** native gates | no-console + i18n coverage | exit `0` / exit `0` (1 325 keys, ar/en sets match) |
+| **session 5 —** domain prescriptions tests | `npm run test:domain-prescriptions` | exit `0` — **`15/15`** |
+| **session 5 —** web logic tests | `npm run test:shopper-web` | exit `0` — **`12/12`** |
+| **session 5 —** typecheck + gates + build | `npm run lint` / `npm run build` | exit `0` / exit `0` — new chunks emitted; white-label 40 surfaces PASS; no console statements |
+
+Fresh `npm ci` was required (dependencies had been stripped from the isolated workspace); a
+concurrent-install race was detected and terminated before it could corrupt `node_modules`
+(see execution report).
+
+## 4. Blockers keeping the status at NOT READY
+
+1. `B-01` — full DB backup + verified restore (**HIGH**, gate-closing)
+2. `B-02` — no staging environment → no executed user journeys (**HIGH**)
+3. `B-03` — `SEC-012`/`SEC-014` **fixes prepared as unapplied forward migrations**; awaiting authorization + `B-01` backup + staging dry-run (`SECURITY_REMEDIATION_PLAN.md` §8)
+4. `B-04` — edge-function repo/remote drift
+5. `B-05` — `track-order` **source review PASS**; deployed-revision check still open (via `B-04`)
+6. `R-01` — workspace changes uncommitted (loss risk)
+
+Session-5 addendum: the original reset seed script is **stale** (legacy schema — see
+`RESET_DATA_MANIFEST.md` §4); superseded by the reconciled manifest + prepared gated v2 script
+(never executed). Reset execution remains **BLOCKED** behind `B-01`/`B-02`.
+
+Full detail, severities, owners: `REMAINING_BLOCKERS_AND_RISKS.md`.
+
+## 5. Gate decisions
+
+All gates **DENIED** with per-prerequisite evidence: `COMMERCIAL_RELEASE_GATE.md`.
+Nearest realistic next step: close `B-01` → provision staging → replay journeys → re-evaluate
+"READY FOR CONTROLLED DEMO".
+
+## 6. Required documentation index (all present in `docs/`)
+
+| # | Document | Status |
+| :--- | :--- | :--- |
+| 1 | `PROJECT_MASTER_STATUS.md` | this file (new) |
+| 2 | `FINAL_INDEPENDENT_AUDIT.md` | new — claim-by-claim audit |
+| 3 | `IMPLEMENTATION_EXECUTION_REPORT.md` | updated — §Session 2 appended |
+| 4 | `CRITICAL_USER_JOURNEY_MATRIX.md` | new |
+| 5 | `REMAINING_BLOCKERS_AND_RISKS.md` | new |
+| 6 | `SAFE_BACKUP_AND_RESTORE_RUNBOOK.md` | new |
+| 7 | `DATABASE_MIGRATION_RECONCILIATION.md` | updated — re-verification section appended |
+| 8 | `SECURITY_REMEDIATION_REPORT.md` | updated — independent re-verification section appended; dated Phase-B report cross-referenced as superseded |
+| 9 | `WHITE_LABEL_MERCHANT_SETUP.md` | rewritten against source |
+| 10 | `APP_REDESIGN_INTEGRATION_REPORT.md` | updated — 416/416 re-verification + manifest correction |
+| 11 | `RELEASE_READINESS_CHECKLIST.md` | updated — scores re-graded on verified evidence |
+| 12 | `COMMERCIAL_RELEASE_GATE.md` | new |
+| 13 | `SECURITY_CONTAINMENT_STATUS.md` | new — credential containment (session 3); rebuilt as the session-7 census report |
+| 14 | `SECURITY_REMEDIATION_PLAN.md` | new — `SEC-012`/`SEC-014` prepared migrations + test matrix (session 3) |
+| 15 | `STAGING_ENVIRONMENT_PLAN.md` | new — staging bootstrap + journey execution plan (session 3) |
+| 16 | `WORKSPACE_AND_PRESERVATION_PLAN.md` | new — workspace inventory / quarantine / archive (session 3) |
+| 17 | `SESSION_3_EXECUTION_REPORT.md` | new — session-3 continuation record |
+| 18 | `AI_ROUTING_ARCHITECTURE.md` | new — gateway architecture, Auto routing, evidence-based registry (session 4) |
+| 19 | `AI_PROVIDER_INTEGRATION_REPORT.md` | new — Fanar integration, live probe verdicts, adapter smoke, error shapes (session 4) |
+| 20 | `AI_SECURITY_AND_PRIVACY.md` | new — key handling, RLS caller scoping, log hygiene, medical safety (session 4) |
+| 21 | `AI_FEATURE_ACCEPTANCE_MATRIX.md` | new — PASS / NOT RUN / BLOCKED / UNVERIFIED per AI deliverable (session 4) |
+| 22 | `AI_USAGE_AND_COST_CONTROLS.md` | new — quotas, rate limits, usage telemetry, ledger plan (session 4) |
+| 23 | `SESSION_4_EXECUTION_REPORT.md` | new — session-4 record (Fanar AI platform) |
+| 24 | `MASTER_REQUIREMENTS_RECONCILIATION.md` | new — session 5, feature-by-feature master matrix |
+| 25 | `PRESCRIPTION_WORKFLOW_DESIGN.md` | new — session 5 |
+| 26 | `BRANCH_AND_INVENTORY_ARCHITECTURE.md` | new — session 5 |
+| 27 | `RESET_DATA_MANIFEST.md` | new — session 5 |
+| 28 | `POST_RESET_VALIDATION.md` | new — session 5 |
+| 29 | `ANALYTICS_METRIC_DEFINITIONS.md` | new — session 5 |
+| 30 | `SESSION_5_EXECUTION_REPORT.md` | new — session-5 record |
+
+## 7. Safety and authorization ledger (this audit)
+
+**Done:** read-only live queries; fixes and the full Cure Market rebrand confined to
+`I:\White-template-Implementation-Isolated`; new/updated docs and brand assets in that workspace;
+dependency reinstall; local test/build execution; removal of stale brand-bearing artifacts
+(EAS `build.json`, old UI screenshot, graph cache, 26 one-off debug scripts).
+**Session-3 continuation done:** identity-straggler closure (slug, EAS `owner`/projectId, Firebase
+placeholder, dev scripts incl. a legacy absolute path, `Code.gs`, App-Link assetlinks, internal
+`curemarket-*` ids) and a **hardened** white-label gate (40 strict surfaces, broader patterns);
+credential-containment scans across all four workspaces (counts/classifications only); two unapplied
+forward migrations prepared (`SEC-012`, `SEC-014`); staging + preservation plans written; **no files
+deleted in this pass** (quarantine list awaits approval).
+**Session-4 done:** the Fanar AI platform built + fully tested inside this workspace — `ai-gateway`
+edge function (13 modules + 15 test files), evidence-based 23-model registry, web assistant widget +
+admin AI operations page (+ routing/nav), native assistant screen (+ entries + i18n + tests), live
+provider adapter smoke, five AI deliverable docs + this session's report. Provider requests executed
+strictly for verification (live probe + smoke) with quota conservation; the key written only to the
+git-ignored `supabase/functions/.env.local`.
+**Session-5 done:** master-requirements reconciliation (repository + all reports); web prescriptions
+page + shared domain module; returns console + workflow rules + tests; audit-log page; branches
+overview; reset manifest + prepared v2 script; analytics definitions; six new docs + status updates.
+All live DB access was **SELECT-only** (counts, enums, RPC signatures, advisors) — no DDL/DML, no
+deploys, no key exposure.
+**Not done (requires authorization or credentials):** any push/merge to production repos; any
+deployment; any live DB migration/grant/policy change; any destructive reset or seed execution;
+`pg_dump` against production (no credentials here); apply of the two prepared migrations; credential
+containment follow-ups — read-only-copy string removal, GitHub-history decision,
+`SESSION_HANDOFF.md` vaulting (`R-10`); quarantine moves; **deploy of `ai-gateway`**; writing and
+applying of an AI durable-quota ledger (planned only). Original workspaces
+(`I:\White-template`, `I:\White-template-App-Redesign-Isolated`, `I:\White-template-Master-Audit-Isolated`)
+preserved untouched. No secrets/PII appear in any report or log produced by this audit.

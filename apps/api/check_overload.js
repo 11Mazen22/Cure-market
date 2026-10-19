@@ -1,0 +1,8 @@
+const { Client } = require('pg');
+const client = new Client({ connectionString: process.env.DATABASE_URL });
+client.connect().then(() => {
+  client.query("SELECT pg_get_function_identity_arguments(oid) FROM pg_proc WHERE proname = 'reserve_inventory';").then(res => {
+    console.log(res.rows);
+    client.end();
+  });
+});

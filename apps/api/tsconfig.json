@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "module": "CommonJS",
+    "declaration": false,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "target": "ES2021",
+    "sourceMap": false,
+    "outDir": "../../dist",
+    "rootDir": "../../",
+    "types": ["node", "jest"],
+    "paths": {
+      "@pharmacy/contracts": ["../../packages/contracts/src/index.ts"],
+      "@pharmacy/contracts/*": ["../../packages/contracts/src/*"]
+    },
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "noEmitOnError": false,
+    "allowJs": true
+  },
+  "include": [
+    "src/**/*.ts",
+    "prisma/**/*.ts",
+    "../../packages/contracts/src/**/*.ts"
+  ]
+}

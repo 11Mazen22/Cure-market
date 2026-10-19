@@ -1,0 +1,78 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+.env.zip
+.DS_Store
+*.log
+**/local.properties
+
+# Build outputs
+apps/api/dist/
+apps/shopper-web/dist/
+apps/shopper-native/dist-verify/
+
+# Expo cache & generated files
+# These are build-time artifacts with paths that exceed the Windows 260-char limit
+**/.expo/
+**/expo-env.d.ts
+
+# Claude internal
+.claude/
+
+# Contains live infra secrets (DB password, worker secrets) -- never commit,
+# repo is private; never commit regardless.
+SESSION_HANDOFF.md
+
+# Local backup of retired Railway/Supabase credentials
+railway-credentials-backup.txt
+
+# Temp diagnostic output files
+temp-tsc-output.txt
+tmp-npm-cache/
+
+# Supabase CLI local cache (regenerated per-machine, not project config)
+supabase/.temp/
+**/supabase/.temp/
+
+eas_build_log.txt.gz
+
+
+tmp-npm-cache/
+eas_build_log.txt.gz
+
+# ---------------------------------------------------------------------------
+# Local-only materials: never commit (added 2026-10-19 for the white-label
+# repository replacement; these stay on this machine only).
+# ---------------------------------------------------------------------------
+# PII-bearing legacy recovery materials (customer-data dumps / archives)
+supabase/recovery_baseline/
+
+# Old-brand business/media artifacts (kept locally, not part of the codebase)
+docs/presentations/
+docs/United-Pharmacy-SOP-Guide-FIXED.docx
+docs/WhatsApp Image *.jpeg
+docs/Gemini_Generated_Image_.png
+apps/shopper-web/src/app/admin/pharmacy_catalog_with_images.xlsx
+
+# Retired self-hosted Ollama experiment (service decommissioned)
+ollama/
+Dockerfile.ollama
+start-ollama.sh
+OLLAMA_RAILWAY_SETUP.md
+
+# Env files at any depth (the sanitized template ships none); examples allowed
+.env.*
+!.env.example
+
+# Local credentials / signing material (never commit)
+credentials.json
+**/credentials.json
+**/credentials/
+google-service-account.json
+**/google-service-account.json
+*.jks
+*.keystore
+.mcp.json
+**/.mcp.json

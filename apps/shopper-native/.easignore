@@ -1,0 +1,40 @@
+# EAS Build uploads a source archive of the project. android/ is a native,
+# generated (fully .gitignore'd) project directory -- exclude its build
+# output/intermediates explicitly so uploads don't try to touch files a
+# concurrent local Gradle build has open (this caused a real EPERM failure
+# from a Windows file lock), and so uploads aren't wasted on gigabytes of
+# local build artifacts EAS recompiles from scratch server-side anyway.
+android/app/build/
+android/app/.cxx/
+android/.gradle/
+android/build/
+node_modules/
+
+# .easignore overrides .gitignore. Retain the app's generated/credential
+# exclusions and exclude monorepo-local worktrees if the archive root is lifted.
+android/
+expo-env.d.ts
+tsc-output.txt
+tsc-output-utf8.txt
+tsc-diagnostics.txt
+tsc-listfiles.txt
+listfiles.err
+showconfig.txt
+*.zip
+credentials/
+credentials.json
+*.jks
+*.keystore
+.env
+.env.*
+**/.env
+**/.env.*
+.git/
+.claude/
+.release-staging/
+.validation/
+.sixth/
+tmp-npm-cache/
+SESSION_HANDOFF.md
+railway-credentials-backup.txt
+.mcp.json

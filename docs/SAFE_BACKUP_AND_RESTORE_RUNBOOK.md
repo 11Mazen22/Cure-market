@@ -1,0 +1,134 @@
+# SAFE BACKUP AND RESTORE RUNBOOK
+
+**Scope:** `gntpxffonjvnvadjclpl` (`Motahheda Pharmacy` — live business data) and the
+`I:\White-template-Implementation-Isolated` workspace.
+**Status: RESET GATE CLOSED — BLOCKED.** Neither the original
+(`supabase/seed/merchant_clean_reset_and_demo_seed.sql` — stale schema, see `RESET_DATA_MANIFEST.md` §4)
+nor the current prepared script (`supabase/seed/merchant_clean_reset_v2_prepared.sql`, revision **r3**)
+may execute until every gate item in §5 is satisfied and signed off. Session-6 re-verification
+(2026-10-19): no `pg_dump`/`pg_restore`/`psql`/Docker on this host and no DB credentials in this shell;
+the storage archive was re-verified as an **exact multiset match** (22/22, SHA-256 + byte length,
+duplicates included) by the new `scripts/backup/verify-backup-artifacts.ps1`; the credential-holding
+operator can produce the missing dump with the prepared `scripts/backup/new-verified-backup.ps1`.
+
+---
+
+## 1. What exists today (verified in this audit)
+
+| Artifact | Location | What it protects | Verification |
+| :--- | :--- | :--- | :--- |
+| Storage archive (22 objects: `prescriptions`=5, `receipts`=15, `noata-ai-migration-backups`=2) + manifest | `C:\Users\mazen\AppData\Local\WhiteTemplate-Backups\20261017-151911\` (`storage-manifest.json`) | Private storage-bucket objects (this row's earlier "public `product-images`" description was wrong) | Re-verified 2026-10-19 as an **exact multiset match** (SHA-256 + byte length, duplicates included) via `scripts/backup/verify-backup-artifacts.ps1` — **PASS** |
+| Code snapshot (pre-Argon-merge) | `C:\Users\mazen\AppData\Local\WhiteTemplate-Backups\20261017-pre-argon-merge\` | `apps/` + `packages/` source before redesign merge | Directory inventories recorded |
+| Migration history | `supabase/migrations/` (158 files) + live `supabase_migrations.schema_migrations` (latest `20261017202000`) | Schema evolution | Recomputed this audit; remote/local reconciled (`DATABASE_MIGRATION_RECONCILIATION.md`) |
+| Baseline file manifest | `docs/baseline_file_hashes_2026-10-17.json` (1,504 entries) | Detects file-level drift in the workspace | Used for change inventory |
+
+## 2. What does **not** exist (the blocker)
+
+| Missing artifact | Why it matters |
+| :--- | :--- |
+| **Full logical database dump (`pg_dump -Fc`) of `gntpxffonjvnvadjclpl`** | Storage + migrations + code cannot reconstruct business rows (orders=30, products=8283, profiles=23, prescriptions=7, notifications=924 and all related rows). Without it, a destructive reset is unrecoverable. |
+| **Verified restore rehearsal (`pg_restore` into a scratch instance)** | An untested dump is not a backup. Row-count/policy/function parity must be demonstrated. |
+| **Auth schema backup** (`auth.users` etc.) | User identities cannot be reconstructed from `public` data alone. Supabase dashboards do not export passwords; document the accepted limitation. |
+
+Environment fact: this audit workstation has **no `pg_dump`, `psql`, or Docker** in `PATH`, and
+**no `PGPASSWORD`** for the production database. Therefore this runbook cannot be executed here;
+it is written for the operator who holds credentials.
+
+## 3. Prerequisites for the operator
+
+- [ ] PostgreSQL client tools major version **≥ server major version** (`pg_dump`, `pg_restore`).
+- [ ] Database password for user `postgres` on `gntpxffonjvnvadjclpl` (Supabase Dashboard →
+      Project Settings → Database). Provide it **only** via environment variable; never paste it
+      into a file, report, or shell history.
+- [ ] A scratch restore target: an isolated Supabase project (preferred) or local Postgres with
+      enough disk (≥ observed DB size; check `SELECT pg_database_size(current_database())`).
+- [ ] Connectivity through the **session pooler** host (required for `pg_dump` on hosted
+      Supabase; the direct `db.<ref>.supabase.co` host needs the IPv4 add-on).
+- [ ] Enough local disk: `I:` drive had ~150 GB free at audit time.
+
+## 4. Operator procedure
+
+### 4.1 Dump (read-only on production)
+
+```powershell
+# PowerShell (Windows). Replace <POOLER_HOST> with the session-pooler hostname from the dashboard.
+$env:PGPASSWORD = Read-Host -AsSecureString | ConvertFrom-SecureString -AsPlainText   # or paste in-session
+pg_dump -Fc --no-owner --no-privileges `
+  -h <POOLER_HOST> -p 5432 -U postgres -d postgres `
+  -f "C:\Users\<user>\AppData\Local\WhiteTemplate-Backups\2026-XX-XX-live\gntpxffonjvnvadjclpl.dump"
+Remove-Item Env:\PGPASSWORD
+```
+
+Record metadata (append to the backup folder `README.md`):
+
+```powershell
+Get-FileHash "<dump>" -Algorithm SHA256    # record hash + file size + UTC timestamp
+pg_dump --version                          # record tool version
+```
+
+### 4.2 Verify the dump without restoring
+
+```powershell
+pg_restore -l "<dump>" | Select-Object -First 40     # TOC must list public schema + tables
+pg_restore -l "<dump>" | Measure-Object -Line        # sanity: thousands of entries, not 0
+```
+
+### 4.3 Restore rehearsal (into scratch instance)
+
+```powershell
+$env:PGPASSWORD = "<scratch-db-password>"
+pg_restore --no-owner --no-privileges -h <SCRATCH_HOST> -p 5432 -U postgres -d postgres "<dump>"
+Remove-Item Env:\PGPASSWORD
+```
+
+Then verify parity (read-only SQL in the scratch instance):
+
+```sql
+SELECT count(*) FROM public.orders;        -- compare with live count captured before reset
+SELECT count(*) FROM public.products;      -- live reference at audit time: 8283
+SELECT count(*) FROM public.profiles;      -- 23
+SELECT count(*) FROM public.prescriptions; -- 7
+SELECT count(*) FROM public.notifications; -- 924
+SELECT count(*) FROM pg_policies WHERE schemaname IN ('public','storage');
+SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public';
+```
+
+Acceptance: table row counts match the pre-reset snapshot, policy/function counts are within the
+expected reconciliation envelope, and `pg_restore` exits `0`.
+
+### 4.4 Storage parity
+
+Extension objects (`storage.objects` metadata) live in the database; the **bytes** live in the
+storage backend. The 22-object archive in §1 covers bytes. After restore, re-verify the manifest:
+
+```powershell
+# For each entry in storage-manifest.json compare sha256 against the archived file (existing script pattern from the 2026-10-17 run)
+```
+
+## 5. Gate criteria — destructive reset may proceed only when ALL are true
+
+1. Dump file exists, SHA-256 recorded, size > 0, and `pg_restore -l` lists `public` schema.
+2. Restore rehearsal completed with exit code `0` into an isolated target.
+3. Parity checks in §4.3 pass against the pre-reset snapshot (counts captured immediately before
+   any write).
+4. Storage manifest re-verified (22/22 SHA-256).
+5. Operator explicitly authorizes the reset in writing (change ticket / written confirmation).
+6. Reset executes via `supabase/seed/merchant_clean_reset_and_demo_seed.sql` **inside a
+   transaction** wherever possible, with a post-reset count report appended to the backup folder.
+
+**Current state against the gate:** items 1–4 cannot be demonstrated in this environment (no
+`pg_dump`, no credentials); item 5 is not granted. → **Gate remains CLOSED. Reset is BLOCKED.**
+
+## 6. Rollback plan if a reset was wrongly executed
+
+1. Stop writes to the instance (maintenance banner / disable deploys).
+2. Restore from the most recent verified dump per §4.3 (production target this time).
+3. Re-verify row counts and RLS policies; re-run the security invariant checks referenced in
+   `SECURITY_REMEDIATION_REPORT.md`.
+4. Record incident + evidence in `docs/REMAINING_BLOCKERS_AND_RISKS.md`.
+
+## 7. Cadence recommendation (not yet implemented)
+
+- Daily automated `pg_dump` to encrypted off-site storage (operator-owned scheduler).
+- Weekly restore rehearsal into a scratch project.
+- On every backup: SHA-256 + timestamp appended to a machine-readable manifest; alert on failure.

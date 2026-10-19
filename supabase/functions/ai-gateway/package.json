@@ -1,0 +1,6 @@
+{
+  "name": "ai-gateway",
+  "private": true,
+  "type": "module",
+  "description": "Scope marker so Node treats this directory's .ts files as ES modules for `node --test` (type-stripping). Not used by the Edge Runtime."
+}

@@ -1,0 +1,292 @@
+{
+  "generatedAt": "2026-10-18T19:58:57.302Z",
+  "base": "https://api.fanar.qa",
+  "note": "Live capability probe with the rotated account key. No secrets recorded. Chat probes are 4-token pings.",
+  "results": [
+    {
+      "label": "chat:Fanar",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "status": 200,
+      "ok": true,
+      "ms": 770,
+      "contentType": "application/json",
+      "summary": {
+        "model": "Fanar-C-2-27B",
+        "finish": "length",
+        "content": "Pong! I'"
+      }
+    },
+    {
+      "label": "chat:Fanar-Agentic",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "status": 422,
+      "ok": false,
+      "ms": 261,
+      "contentType": "application/json",
+      "errorSummary": "{\"error\": {\"code\": \"unprocessable\", \"message\": \"Model not authorized\", \"status\": 422, \"param\": null, \"type\": null}}"
+    },
+    {
+      "label": "chat:Fanar-S-1-7B",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "status": 200,
+      "ok": true,
+      "ms": 750,
+      "contentType": "application/json",
+      "summary": {
+        "model": "/fanar/Fanar-S-1-7B-20241231",
+        "finish": "length",
+        "content": " It seems like you"
+      }
+    },
+    {
+      "label": "chat:Fanar-C-1-8.7B",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "status": 200,
+      "ok": true,
+      "ms": 794,
+      "contentType": "application/json",
+      "summary": {
+        "model": "fanar-c-1-9b",
+        "finish": "length",
+        "content": "It seems like you"
+      }
+    },
+    {
+      "label": "chat:Fanar-C-2-27B",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "status": 200,
+      "ok": true,
+      "ms": 529,
+      "contentType": "application/json",
+      "summary": {
+        "model": "Fanar-C-2-27B",
+        "finish": "length",
+        "content": "Pong! I'"
+      }
+    },
+    {
+      "label": "chat:Fanar-2.0-Tools",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "status": 422,
+      "ok": false,
+      "ms": 270,
+      "contentType": "application/json",
+      "errorSummary": "{\"error\": {\"code\": \"unprocessable\", \"message\": \"Model not authorized\", \"status\": 422, \"param\": null, \"type\": null}}"
+    },
+    {
+      "label": "chat:Islamic-RAG",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "status": 200,
+      "ok": true,
+      "ms": 2604,
+      "contentType": "application/json",
+      "summary": {
+        "model": "Fanar-Sadiq",
+        "finish": "stop",
+        "content": "I am sorry. I do not know the answer to "
+      }
+    },
+    {
+      "label": "chat:Fanar-Sadiq",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "status": 200,
+      "ok": true,
+      "ms": 2501,
+      "contentType": "application/json",
+      "summary": {
+        "model": "Fanar-Sadiq",
+        "finish": "stop",
+        "content": "I am sorry. I do not know the answer to "
+      }
+    },
+    {
+      "label": "chat:Fanar-Sadiq-Agentic",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "status": 422,
+      "ok": false,
+      "ms": 301,
+      "contentType": "application/json",
+      "errorSummary": "{\"error\": {\"code\": \"unprocessable\", \"message\": \"Model not authorized\", \"status\": 422, \"param\": null, \"type\": null}}"
+    },
+    {
+      "label": "chat:Fanar-Sadiq-2",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "status": 422,
+      "ok": false,
+      "ms": 258,
+      "contentType": "application/json",
+      "errorSummary": "{\"error\": {\"code\": \"unprocessable\", \"message\": \"Model not authorized\", \"status\": 422, \"param\": null, \"type\": null}}"
+    },
+    {
+      "label": "chat:Fanar-Oryx-IVU-2",
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "status": 200,
+      "ok": true,
+      "ms": 451,
+      "contentType": "application/json",
+      "summary": {
+        "model": "qwen-vl",
+        "finish": "length",
+        "content": "Pong! How"
+      }
+    },
+    {
+      "label": "translate:Fanar-3.0-Shaheen-Translate",
+      "method": "POST",
+      "path": "/v1/translations",
+      "status": 200,
+      "ok": true,
+      "ms": 429,
+      "contentType": "application/json",
+      "summary": {
+        "translation": "{\"id\":\"499c1667-42d4-46f9-9e43-48bd7272f48a\",\"text"
+      }
+    },
+    {
+      "label": "translate:Fanar-Shaheen-MT-1",
+      "method": "POST",
+      "path": "/v1/translations",
+      "status": 200,
+      "ok": true,
+      "ms": 909,
+      "contentType": "application/json",
+      "summary": {
+        "translation": "{\"id\":\"044557bc-91b8-4f7b-bcf6-2aadba2242fe\",\"text"
+      }
+    },
+    {
+      "label": "moderation:Fanar-Guard-2",
+      "method": "POST",
+      "path": "/v1/moderations",
+      "status": 200,
+      "ok": true,
+      "ms": 322,
+      "contentType": "application/json",
+      "summary": {
+        "keys": [
+          "safety",
+          "cultural_awareness",
+          "id"
+        ],
+        "flagged": {
+          "safety": 3.6254048347473145,
+          "cultural_awareness": 3.996880531311035,
+          "id": "851fd125-c3a6-436a-bb04-4c32aed20071"
+        }
+      }
+    },
+    {
+      "label": "poem:Fanar-Diwan",
+      "method": "POST",
+      "path": "/v1/poems/generations",
+      "status": 200,
+      "ok": true,
+      "ms": 16694,
+      "contentType": "application/json",
+      "summary": {
+        "poem": "هذه قصيدة عن موضوع **المطر** بأسلوب الشاعر **ابن المعتز** من"
+      }
+    },
+    {
+      "label": "validate:Fanar-Sadiq-2",
+      "method": "POST",
+      "path": "/v1/sadiq/validate",
+      "status": 403,
+      "ok": false,
+      "ms": 686,
+      "contentType": "application/json",
+      "errorSummary": "{\"error\": {\"code\": \"invalid_authorization\", \"message\": \"Invalid authorization\", \"status\": 403, \"param\": null, \"type\": null}}"
+    },
+    {
+      "label": "tokens:Fanar-S-1-7B",
+      "method": "POST",
+      "path": "/v1/tokens",
+      "status": 200,
+      "ok": true,
+      "ms": 374,
+      "contentType": "application/json",
+      "summary": {
+        "keys": [
+          "id",
+          "tokens",
+          "max_request_tokens"
+        ]
+      }
+    },
+    {
+      "label": "image:Fanar-Oryx-IG-2",
+      "method": "POST",
+      "path": "/v1/images/generations",
+      "status": 200,
+      "ok": true,
+      "ms": 3314,
+      "contentType": "application/json",
+      "summary": {
+        "items": 1,
+        "keys": [
+          "id",
+          "created",
+          "data"
+        ]
+      }
+    },
+    {
+      "label": "voices:list",
+      "method": "GET",
+      "path": "/v1/audio/voices",
+      "status": 200,
+      "ok": true,
+      "ms": 476,
+      "contentType": "application/json",
+      "summary": {
+        "keys": [
+          "voices",
+          "id"
+        ]
+      }
+    },
+    {
+      "label": "tts:Fanar-Aura-TTS-2",
+      "method": "POST",
+      "path": "/v1/audio/speech",
+      "status": 200,
+      "ok": true,
+      "ms": 1267,
+      "contentType": "audio/mpeg",
+      "bytes": 6408,
+      "summary": {
+        "bytes": 6408
+      }
+    },
+    {
+      "label": "stt:Fanar-Aura-STT-1",
+      "method": "POST",
+      "path": "/v1/audio/transcriptions",
+      "status": 200,
+      "ok": true,
+      "ms": 730,
+      "summary": {
+        "text": "{\"id\": \"0e11dc2e-0eff-411d-b760-70b254aa0068\", \"text\": \"مرحب"
+      }
+    },
+    {
+      "label": "deep-research:Fanar-Sadiq-2",
+      "method": "POST",
+      "path": "/v1/sadiq/deep-research",
+      "ok": null,
+      "status": null,
+      "note": "registered; live probe skipped for daily-quota conservation (20 req/day)"
+    }
+  ]
+}

@@ -1,0 +1,792 @@
+{
+  "generated_at": "2026-10-18T22:51:14.258Z",
+  "mode": "census",
+  "tool": "sec7-census.mjs (fingerprints only; no values)",
+  "workspaces": {
+    "ORIG": {
+      "dir": "I:\\White-template",
+      "writable": false,
+      "filesScanned": 1966,
+      "skippedBinary": 154,
+      "skippedOversize": 8,
+      "readErrors": 0,
+      "files": [
+        {
+          "path": "apps/admin/dist/assets/index-CYYBVtXh.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "02e2e1088073"
+          ]
+        },
+        {
+          "path": "apps/api/.env.example",
+          "classes": {
+            "pgUrlRealCreds": 2,
+            "privKey": 1
+          },
+          "fps": [
+            "f03d2d76bfb0",
+            "0548c7ba4604",
+            "3021d90eb943"
+          ]
+        },
+        {
+          "path": "apps/api/src/modules/driver/README.md",
+          "classes": {
+            "jwtPartial": 2,
+            "pgUrlNoCreds": 1
+          },
+          "fps": [
+            "d328d517e090",
+            "defa4128e14e"
+          ]
+        },
+        {
+          "path": "apps/api/test_hex.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/api/test_http.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/api/test_http2.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/api/test_rest.js",
+          "classes": {
+            "jwtAnon": 1,
+            "jwtAuth": 1
+          },
+          "fps": [
+            "91746ed127b7",
+            "8127d6a84101"
+          ]
+        },
+        {
+          "path": "apps/api/test_signup_reserve.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/api/test_supabase.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "1c14a32a4474"
+          ]
+        },
+        {
+          "path": "apps/api/test_validate.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/android/app/google-services.json",
+          "classes": {
+            "google": 1
+          },
+          "fps": [
+            "3275a6362a88"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/google-services.json",
+          "classes": {
+            "google": 1
+          },
+          "fps": [
+            "3275a6362a88"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/supabase/.temp/pooler-url",
+          "classes": {
+            "pgUrlNoCreds": 1
+          },
+          "fps": [
+            "ffa086737ada"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/test_supabase.cjs",
+          "classes": {
+            "jwtAnon": 1,
+            "jwtAuth": 1,
+            "bearerLiteral": 1
+          },
+          "fps": [
+            "02e2e1088073",
+            "8127d6a84101"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/test_supabase.js",
+          "classes": {
+            "jwtAuth": 1,
+            "bearerLiteral": 1
+          },
+          "fps": [
+            "8127d6a84101"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/test_supabase_anon.cjs",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "02e2e1088073"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/test_supabase_auth.cjs",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "02e2e1088073"
+          ]
+        },
+        {
+          "path": "apps/shopper-web/dist/assets/index-oorjyVSP.js",
+          "classes": {
+            "jwtAnon": 2
+          },
+          "fps": [
+            "02e2e1088073"
+          ]
+        },
+        {
+          "path": "docs/TASK_2_COMPLETION.md",
+          "classes": {
+            "pgUrlNoCreds": 1
+          },
+          "fps": [
+            "defa4128e14e"
+          ]
+        },
+        {
+          "path": "GET_SUPABASE_KEY.md",
+          "classes": {
+            "jwtPartial": 1
+          },
+          "fps": [
+            "d328d517e090"
+          ]
+        },
+        {
+          "path": "supabase/.temp/pooler-url",
+          "classes": {
+            "pgUrlNoCreds": 1
+          },
+          "fps": [
+            "ffa086737ada"
+          ]
+        }
+      ]
+    },
+    "REDESIGN": {
+      "dir": "I:\\White-template-App-Redesign-Isolated",
+      "writable": false,
+      "filesScanned": 1106,
+      "skippedBinary": 10,
+      "skippedOversize": 0,
+      "readErrors": 0,
+      "files": [
+        {
+          "path": "apps/api/src/modules/driver/README.md",
+          "classes": {
+            "jwtPartial": 2,
+            "pgUrlNoCreds": 1
+          },
+          "fps": [
+            "d328d517e090",
+            "defa4128e14e"
+          ]
+        },
+        {
+          "path": "apps/api/test_hex.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/api/test_http.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/api/test_http2.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/api/test_rest.js",
+          "classes": {
+            "jwtAnon": 1,
+            "jwtAuth": 1
+          },
+          "fps": [
+            "91746ed127b7",
+            "8127d6a84101"
+          ]
+        },
+        {
+          "path": "apps/api/test_signup_reserve.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/api/test_validate.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "docs/TASK_2_COMPLETION.md",
+          "classes": {
+            "pgUrlNoCreds": 1
+          },
+          "fps": [
+            "defa4128e14e"
+          ]
+        }
+      ]
+    },
+    "MASTERAUDIT": {
+      "dir": "I:\\White-template-Master-Audit-Isolated",
+      "writable": false,
+      "filesScanned": 1412,
+      "skippedBinary": 87,
+      "skippedOversize": 0,
+      "readErrors": 0,
+      "files": [
+        {
+          "path": "apps/api/src/modules/driver/README.md",
+          "classes": {
+            "jwtPartial": 2,
+            "pgUrlNoCreds": 1
+          },
+          "fps": [
+            "d328d517e090",
+            "defa4128e14e"
+          ]
+        },
+        {
+          "path": "apps/api/test_hex.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/api/test_http.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/api/test_http2.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/api/test_rest.js",
+          "classes": {
+            "jwtAnon": 1,
+            "jwtAuth": 1
+          },
+          "fps": [
+            "91746ed127b7",
+            "8127d6a84101"
+          ]
+        },
+        {
+          "path": "apps/api/test_signup_reserve.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/api/test_supabase.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "1c14a32a4474"
+          ]
+        },
+        {
+          "path": "apps/api/test_validate.js",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "91746ed127b7"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/google-services.json",
+          "classes": {
+            "google": 1
+          },
+          "fps": [
+            "3275a6362a88"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/supabase/.temp/pooler-url",
+          "classes": {
+            "pgUrlNoCreds": 1
+          },
+          "fps": [
+            "ffa086737ada"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/test_supabase.cjs",
+          "classes": {
+            "jwtAnon": 1,
+            "jwtAuth": 1,
+            "bearerLiteral": 1
+          },
+          "fps": [
+            "02e2e1088073",
+            "8127d6a84101"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/test_supabase.js",
+          "classes": {
+            "jwtAuth": 1,
+            "bearerLiteral": 1
+          },
+          "fps": [
+            "8127d6a84101"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/test_supabase_anon.cjs",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "02e2e1088073"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/test_supabase_auth.cjs",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "02e2e1088073"
+          ]
+        },
+        {
+          "path": "docs/TASK_2_COMPLETION.md",
+          "classes": {
+            "pgUrlNoCreds": 1
+          },
+          "fps": [
+            "defa4128e14e"
+          ]
+        },
+        {
+          "path": "GET_SUPABASE_KEY.md",
+          "classes": {
+            "jwtPartial": 1
+          },
+          "fps": [
+            "d328d517e090"
+          ]
+        },
+        {
+          "path": "supabase/.temp/pooler-url",
+          "classes": {
+            "pgUrlNoCreds": 1
+          },
+          "fps": [
+            "ffa086737ada"
+          ]
+        }
+      ]
+    },
+    "IMPL": {
+      "dir": "I:\\White-template-Implementation-Isolated",
+      "writable": true,
+      "filesScanned": 1528,
+      "skippedBinary": 10,
+      "skippedOversize": 0,
+      "readErrors": 0,
+      "files": [
+        {
+          "path": "apps/api/src/modules/driver/README.md",
+          "classes": {
+            "jwtPartial": 2,
+            "pgUrlNoCreds": 1
+          },
+          "fps": [
+            "d328d517e090",
+            "defa4128e14e"
+          ]
+        },
+        {
+          "path": "apps/shopper-native/.env.local",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "02e2e1088073"
+          ]
+        },
+        {
+          "path": "apps/shopper-web/.env.local",
+          "classes": {
+            "jwtAnon": 1
+          },
+          "fps": [
+            "02e2e1088073"
+          ]
+        },
+        {
+          "path": "apps/shopper-web/dist/assets/index-CWqEBRwn.js",
+          "classes": {
+            "jwtAnon": 3
+          },
+          "fps": [
+            "02e2e1088073"
+          ]
+        },
+        {
+          "path": "docs/BACKUP_AND_RECOVERY_VERIFICATION.md",
+          "classes": {
+            "pgUrlRealCreds": 1
+          },
+          "fps": [
+            "e137c246b89e"
+          ]
+        },
+        {
+          "path": "docs/SECURITY_CONTAINMENT_STATUS.md",
+          "classes": {
+            "pgUrlNoCreds": 2,
+            "fanarMention": 1,
+            "serviceRoleMention": 2
+          },
+          "fps": [
+            "8613fbfcdde5",
+            "3864c6af3206"
+          ]
+        },
+        {
+          "path": "docs/STAGING_ENVIRONMENT_PLAN.md",
+          "classes": {
+            "pgUrlNoCreds": 1
+          },
+          "fps": [
+            "5d58bd29780e"
+          ]
+        },
+        {
+          "path": "docs/TASK_2_COMPLETION.md",
+          "classes": {
+            "pgUrlNoCreds": 1
+          },
+          "fps": [
+            "defa4128e14e"
+          ]
+        },
+        {
+          "path": "GET_SUPABASE_KEY.md",
+          "classes": {
+            "jwtPartial": 1
+          },
+          "fps": [
+            "d328d517e090"
+          ]
+        },
+        {
+          "path": "supabase/functions/.env.local",
+          "classes": {
+            "fanarValue": 1,
+            "fanarMention": 1
+          },
+          "fps": [
+            "93c3ba663fe0"
+          ]
+        },
+        {
+          "path": "supabase/functions/ai-gateway/tests/config.test.ts",
+          "classes": {
+            "fanarValue": 1,
+            "fanarMention": 2
+          },
+          "fps": [
+            "3df16d02394a"
+          ]
+        }
+      ]
+    }
+  },
+  "credentials": {
+    "02e2e1088073": {
+      "kind": "anon (public client key)",
+      "role": "anon",
+      "ref": "gntpxffonjvnvadjclpl",
+      "issHost": "supabase",
+      "expIso": "2036-03-29",
+      "expired": false,
+      "sub8": null,
+      "count": 14,
+      "files": [
+        "IMPL:apps/shopper-native/.env.local",
+        "IMPL:apps/shopper-web/.env.local",
+        "IMPL:apps/shopper-web/dist/assets/index-CWqEBRwn.js",
+        "MASTERAUDIT:apps/shopper-native/test_supabase.cjs",
+        "MASTERAUDIT:apps/shopper-native/test_supabase_anon.cjs",
+        "MASTERAUDIT:apps/shopper-native/test_supabase_auth.cjs",
+        "ORIG:apps/admin/dist/assets/index-CYYBVtXh.js",
+        "ORIG:apps/shopper-native/test_supabase.cjs",
+        "ORIG:apps/shopper-native/test_supabase_anon.cjs",
+        "ORIG:apps/shopper-native/test_supabase_auth.cjs",
+        "ORIG:apps/shopper-web/dist/assets/index-oorjyVSP.js"
+      ]
+    },
+    "0548c7ba4604": {
+      "kind": "pg-url (REAL creds)",
+      "role": null,
+      "ref": null,
+      "issHost": "POOLER_HOST",
+      "expIso": null,
+      "expired": null,
+      "sub8": null,
+      "count": 1,
+      "files": [
+        "ORIG:apps/api/.env.example"
+      ]
+    },
+    "1c14a32a4474": {
+      "kind": "anon (public client key)",
+      "role": "anon",
+      "ref": "vtvuuvzoxxckixlqylro",
+      "issHost": "supabase",
+      "expIso": "2034-07-15",
+      "expired": false,
+      "sub8": null,
+      "count": 2,
+      "files": [
+        "MASTERAUDIT:apps/api/test_supabase.js",
+        "ORIG:apps/api/test_supabase.js"
+      ]
+    },
+    "3864c6af3206": {
+      "kind": "pg-url",
+      "role": null,
+      "ref": null,
+      "issHost": "postgres",
+      "expIso": null,
+      "expired": null,
+      "sub8": null,
+      "count": 1,
+      "files": [
+        "IMPL:docs/SECURITY_CONTAINMENT_STATUS.md"
+      ]
+    },
+    "5d58bd29780e": {
+      "kind": "pg-url",
+      "role": null,
+      "ref": null,
+      "issHost": "postgres",
+      "expIso": null,
+      "expired": null,
+      "sub8": null,
+      "count": 1,
+      "files": [
+        "IMPL:docs/STAGING_ENVIRONMENT_PLAN.md"
+      ]
+    },
+    "8127d6a84101": {
+      "kind": "authenticated (user session secret)",
+      "role": "authenticated",
+      "ref": null,
+      "issHost": "supabase",
+      "expIso": "2036-08-26",
+      "expired": false,
+      "sub8": "00000000",
+      "count": 7,
+      "files": [
+        "MASTERAUDIT:apps/api/test_rest.js",
+        "MASTERAUDIT:apps/shopper-native/test_supabase.cjs",
+        "MASTERAUDIT:apps/shopper-native/test_supabase.js",
+        "ORIG:apps/api/test_rest.js",
+        "ORIG:apps/shopper-native/test_supabase.cjs",
+        "ORIG:apps/shopper-native/test_supabase.js",
+        "REDESIGN:apps/api/test_rest.js"
+      ]
+    },
+    "8613fbfcdde5": {
+      "kind": "pg-url",
+      "role": null,
+      "ref": null,
+      "issHost": "`",
+      "expIso": null,
+      "expired": null,
+      "sub8": null,
+      "count": 1,
+      "files": [
+        "IMPL:docs/SECURITY_CONTAINMENT_STATUS.md"
+      ]
+    },
+    "91746ed127b7": {
+      "kind": "anon (public client key)",
+      "role": "anon",
+      "ref": null,
+      "issHost": "supabase",
+      "expIso": "2036-08-26",
+      "expired": false,
+      "sub8": null,
+      "count": 18,
+      "files": [
+        "MASTERAUDIT:apps/api/test_hex.js",
+        "MASTERAUDIT:apps/api/test_http.js",
+        "MASTERAUDIT:apps/api/test_http2.js",
+        "MASTERAUDIT:apps/api/test_rest.js",
+        "MASTERAUDIT:apps/api/test_signup_reserve.js",
+        "MASTERAUDIT:apps/api/test_validate.js",
+        "ORIG:apps/api/test_hex.js",
+        "ORIG:apps/api/test_http.js",
+        "ORIG:apps/api/test_http2.js",
+        "ORIG:apps/api/test_rest.js",
+        "ORIG:apps/api/test_signup_reserve.js",
+        "ORIG:apps/api/test_validate.js",
+        "REDESIGN:apps/api/test_hex.js",
+        "REDESIGN:apps/api/test_http.js",
+        "REDESIGN:apps/api/test_http2.js",
+        "REDESIGN:apps/api/test_rest.js",
+        "REDESIGN:apps/api/test_signup_reserve.js",
+        "REDESIGN:apps/api/test_validate.js"
+      ]
+    },
+    "defa4128e14e": {
+      "kind": "pg-url",
+      "role": null,
+      "ref": null,
+      "issHost": "...",
+      "expIso": null,
+      "expired": null,
+      "sub8": null,
+      "count": 8,
+      "files": [
+        "IMPL:apps/api/src/modules/driver/README.md",
+        "IMPL:docs/TASK_2_COMPLETION.md",
+        "MASTERAUDIT:apps/api/src/modules/driver/README.md",
+        "MASTERAUDIT:docs/TASK_2_COMPLETION.md",
+        "ORIG:apps/api/src/modules/driver/README.md",
+        "ORIG:docs/TASK_2_COMPLETION.md",
+        "REDESIGN:apps/api/src/modules/driver/README.md",
+        "REDESIGN:docs/TASK_2_COMPLETION.md"
+      ]
+    },
+    "e137c246b89e": {
+      "kind": "pg-url (REAL creds)",
+      "role": null,
+      "ref": null,
+      "issHost": "localhost",
+      "expIso": null,
+      "expired": null,
+      "sub8": null,
+      "count": 1,
+      "files": [
+        "IMPL:docs/BACKUP_AND_RECOVERY_VERIFICATION.md"
+      ]
+    },
+    "f03d2d76bfb0": {
+      "kind": "pg-url (REAL creds)",
+      "role": null,
+      "ref": null,
+      "issHost": "POOLER_HOST",
+      "expIso": null,
+      "expired": null,
+      "sub8": null,
+      "count": 1,
+      "files": [
+        "ORIG:apps/api/.env.example"
+      ]
+    },
+    "ffa086737ada": {
+      "kind": "pg-url",
+      "role": null,
+      "ref": null,
+      "issHost": "aws-1-eu-west-1.pooler.supabase.com",
+      "expIso": null,
+      "expired": null,
+      "sub8": null,
+      "count": 4,
+      "files": [
+        "MASTERAUDIT:apps/shopper-native/supabase/.temp/pooler-url",
+        "MASTERAUDIT:supabase/.temp/pooler-url",
+        "ORIG:apps/shopper-native/supabase/.temp/pooler-url",
+        "ORIG:supabase/.temp/pooler-url"
+      ]
+    }
+  }
+}

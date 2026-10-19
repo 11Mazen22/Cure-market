@@ -1,0 +1,92 @@
+# Keep the repository's .gitignore exclusions here too: EAS uses this file
+# *instead of* .gitignore when preparing an upload.
+.git/
+.env
+.env.*
+**/.env
+**/.env.*
+SESSION_HANDOFF.md
+railway-credentials-backup.txt
+.mcp.json
+credentials.json
+**/credentials.json
+**/credentials/
+*.jks
+*.keystore
+tmp-npm-cache/
+supabase/.temp/
+**/supabase/.temp/
+**/.expo/
+**/expo-env.d.ts
+apps/api/dist/
+apps/shopper-native/dist-verify/
+eas_build_log.txt.gz
+
+# Local worktrees and QA outputs must never be sent to EAS.
+.release-staging/
+.validation/
+.sixth/
+
+# ─── Claude Code session cache (990 MB — never needed for builds) ─────────────
+.claude/
+
+# ─── Node modules (all levels) — EAS reinstalls from lock files ───────────────
+node_modules/
+apps/*/node_modules/
+packages/*/node_modules/
+
+# ─── Android build artifacts ──────────────────────────────────────────────────
+apps/shopper-native/android/app/build/
+apps/shopper-native/android/build/
+apps/shopper-native/android/.gradle/
+apps/shopper-native/android/.cxx/
+apps/shopper-native/android/.kotlin/
+apps/shopper-native/android/local.properties
+**/local.properties
+
+# ─── iOS build artifacts ──────────────────────────────────────────────────────
+apps/shopper-native/ios/build/
+apps/shopper-native/ios/Pods/
+apps/shopper-native/ios/DerivedData/
+
+# ─── Web / Expo build output ──────────────────────────────────────────────────
+apps/shopper-native/dist/
+apps/shopper-native/web-build/
+apps/shopper-native/.expo/
+
+# ─── Dev / local tooling ──────────────────────────────────────────────────────
+graphify-out/
+.uploads/
+.cursor/
+.windsurf/
+.kiro/
+.trae/
+coverage/
+*.log
+*.heapsnapshot
+
+# ─── Other apps' node_modules & build caches ─────────────────────────────────
+apps/api/node_modules/
+apps/shopper-web/node_modules/
+apps/shopper-web/.vite/
+apps/shopper-web/dist/
+apps/shopper-web/build/
+
+# ─── Archive / zip files at repo root (backups, not source) ──────────────────
+*.7z
+*.zip
+*.tar.gz
+*.tar
+*.rar
+
+# ─── Agent/IDE skill tooling (symlinks that break EAS's tarball step) ────────
+.agents/
+.qoder/
+.kiro/
+.trae/skills/
+.windsurf/skills/
+skills-lock.json
+
+# ─── OS noise ─────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db

@@ -1,0 +1,121 @@
+# REMAINING BLOCKERS AND RISKS
+
+**As of:** 2026-10-19 (independent audit pass; session-2 addendum; session-3 continuation — credential
+containment, migration preparation, staging plan; **session-5 addendum §6** — reconciliation, new
+admin modules, reset-script staleness; **session-6 addendum** — reset r3 FK audit + stronger gates,
+branch-scoped inventory phase 1 prepared, backup verification scripts, staging fixtures; **session-7
+addendum** — credential census (fingerprint-only, no values), forged-token reclassification, repo
+secrets gate wired into `lint`, operator checklist refined; no gate
+upgrades)
+**Overall status implication:** `NOT READY — BLOCKERS REMAIN` (see `PROJECT_MASTER_STATUS.md`)
+
+Severities: **CRITICAL / HIGH / MEDIUM / LOW / INFO**.
+Statuses: **CONFIRMED / FIXED / VERIFIED / BLOCKED / UNVERIFIED / OPEN / ACCEPTED**.
+
+**Session-6 deltas (details in `SESSION_6_EXECUTION_REPORT.md`):** `B-01` — storage archive re-verified
+as an exact multiset (22/22 hash+bytes; `scripts/backup/verify-backup-artifacts.ps1` PASS) and
+`scripts/backup/new-verified-backup.ps1` prepared for the credential-holding operator; still **BLOCKED**
+(no dump, no restore rehearsal). `B-02` — still **BLOCKED**; synthetic fixtures + branch verification
+test prepared. `R-10`/`SEC-019` — counts-only re-scan; originals still token-bearing; revocation not
+verifiable locally; **BLOCKED — operator action**. Reset script — revision r3 fixes the only two FK gaps
+found live (`coupon_redemptions→orders`, `inventory_reservations→orders`); gates upgraded; deletion
+manifest now emitted; still never executed/syntax-validated → **UNVERIFIED, gate-closed**. Branch scope —
+Phase 1 prepared (additive columns + triggers + `branch_inventory_summary()`), admin orders branch filter
+shipped with tests; live apply staged behind `B-02`. Journeys — still **0/17 executed** (staging absent).
+
+**Session-7 deltas (details in `SECURITY_CONTAINMENT_STATUS.md`):** `R-10`/`SEC-019` — fingerprint-only
+census of all four workspaces + read-only git queries: four distinct JWT-class strings confirmed
+(current-project `anon` — public; `anon` of an unlocatable environment; `anon` of a project whose
+domain no longer resolves — presumed deleted; one **forged `authenticated` test JWT** with a nil-UUID
+subject and a self-declared invalid signature → replaces the session-3 “3 authenticated tokens”
+reading); `.env.example` placeholders verified across all 11 revisions; strict scans of the read-only
+copies: 11 / 6 / 11 files (13 / 7 / 13 findings); originals' history confirmed pushed (881 commits;
+remote-tracking branches; anonymous fetch 404 — visibility UNVERIFIED); `SESSION_HANDOFF.md` remains
+at-rest risk (3 copies; untracked/gitignored; values not inspected). New repo-side gate
+`scripts/check-no-secrets.mjs` wired into `lint` (+ `scan:secrets`) — PASS here, `--strict` for legacy
+verification. Revocation still **BLOCKED — operator action**.
+
+---
+
+## 1. Blockers (prevent a gate upgrade until resolved)
+
+| ID | Sev | Blocker | Evidence | Status | Resolution owner |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `B-01` | **HIGH** | **No complete database backup + verified restore.** Storage archive (22/22 SHA-256) and migration/code snapshots exist, but no `pg_dump` of `gntpxffonjvnvadjclpl` and no restore rehearsal. Destructive merchant reset stays **gate-closed**. Re-confirmed 2026-10-18: `pg_dump`/`psql`/Docker absent, no DB credentials in this shell. | `SAFE_BACKUP_AND_RESTORE_RUNBOOK.md` §1–2; session-3 tool re-check | **BLOCKED** | Operator with DB credentials |
+| `B-02` | **HIGH** | **No staging environment → no user journey has been executed end-to-end.** This repo has no E2E framework; running write-journeys against live pharmacy data is prohibited. Execution plan now written (`STAGING_ENVIRONMENT_PLAN.md`, recommended path: cloud staging seeded from the `B-01` dump — note the local migration history is **not replay-safe from zero**, see `R-13`). Docker/Deno still absent. | `CRITICAL_USER_JOURNEY_MATRIX.md` §2: 0 PASS, 17 NOT RUN, 2 BLOCKED; `STAGING_ENVIRONMENT_PLAN.md` §1–2 | **BLOCKED** | Operator (provision staging + approve seed) |
+| `B-03` | **MEDIUM** | **Two live-DB security findings require an authorized migration** (cannot be fixed read-only from this workspace): `SEC-012` coupon-code enumeration by any authenticated user; `SEC-014` `anon` holds direct table grants (incl. TRUNCATE-class) on ~85 `public` tables (**555 grant rows, 78 TRUNCATE rows, 5 sequences** — session-3 count). **Both fixes are now prepared as unapplied forward migrations** (`supabase/migrations/20261018120000_sec012_coupon_read_scoping.sql`, `…120100_sec014_anon_least_privilege.sql`) with evidence, keep-list, rollback, and a test matrix (`SECURITY_REMEDIATION_PLAN.md`). Apply requires `B-01` backup + staging dry-run + written approval. | `FINAL_INDEPENDENT_AUDIT.md` §2; live `pg_policies` / `role_table_grants`; `SECURITY_REMEDIATION_PLAN.md` §3–6, §8 approval text | **FIX PREPARED — NOT APPLIED (needs authorization)** | Product owner + DBA |
+| `B-04` | **MEDIUM** | **Edge-function drift** between repo and remote: remote-only `resolve-permissions`, `capture-railway-openwebui-backup`; local-only `delete-own-account`, `email-webhook`, `main`, `notification-worker`. Reproducibility/deploy risk. Verification procedure documented (download deployed sources → diff; `SECURITY_REMEDIATION_PLAN.md` §7); still needs Deno or linked-token access. | Live functions list vs `supabase/functions/` inventory | **OPEN** | Engineering (needs deploy/reconcile authorization) |
+| `B-05` | **MEDIUM** | **`track-order` deployed with `verify_jwt=false`; handler auth not re-verified** (`SEC-017`). **Session-3 static source review: PASS** — the handler enforces owner-JWT identity match OR a 128-bit `qr_token` match, and the guest path returns status fields only; live columns `orders.qr_token`, `customer_lat/lng` confirmed; no source change recommended. The **deployed revision** remains unverifiable while `B-04` gating holds. | `supabase/functions/track-order/index.ts` (session-3 review); live column check; `SECURITY_REMEDIATION_PLAN.md` §7 | **SOURCE REVIEWED (PASS); deployed revision UNVERIFIED (B-04)** | Engineering |
+
+## 2. Risks (monitor / mitigate; not gate-blocking by themselves)
+
+| ID | Sev | Risk | Why it matters | Mitigation |
+| :--- | :--- | :--- | :--- | :--- |
+| `R-01` | **HIGH** | Isolated workspace **is not a git repository**; all white-label fixes and the rewritten spec are uncommitted filesystem changes in `I:\White-template-Implementation-Isolated`. Session 3 adds: the original `I:\White-template` **is** a git repo on `main` (823 commits) with a pushed `origin` — the isolated copy has no common history with it (divergence risk if ever merged blindly). | Loss of the audit's fixes; no diff/rollback trail. | Session-3 mitigation: secret-scanned **source archive** to `C:\Users\mazen\AppData\Local\WhiteTemplate-Backups\` at session end + restore instructions (`WORKSPACE_AND_PRESERVATION_PLAN.md` §3). Do **not** push to the original remotes without authorization. |
+| `R-02` | LOW | **CLOSED (session 3, 2026-10-18)** — native locale JSON rebranded (ar/en + Arabic grammar fixes) and internal identifiers renamed (`curemarket-*`, `WELCOME10`). No legacy merchant copy remains in shipped surfaces. | Not applicable — remaining references are internal-only (audit docs, DB recovery archive, applied-migration comment, gitignored CLI state). | Documented in `WHITE_LABEL_MERCHANT_SETUP.md` §10/§12; no merchant-copy action remains. |
+| `R-03` | LOW | `merchant.config.example.json` sample values (`Acme Care Store`, `#0F766E`) differ from runtime defaults (Cure Market, `#0E7E74`). | Cosmetic confusion for operators. | Documented in `WHITE_LABEL_MERCHANT_SETUP.md` §7 as illustrative-only. |
+| `R-04` | LOW | `colors.accentLight` is not environment-configurable. | Merchants can't tune accent tints per-env. | Convert to env key if a merchant requests it. |
+| `R-05` | MEDIUM | npm `allow-scripts` policy silently skipped 4 postinstall scripts (`@firebase/util`, `@tailwindcss/oxide`, `esbuild`, `protobufjs`). | CI freshness: builds may depend on optional-dep binaries instead of postinstall output. | Verified: esbuild win32 binary present; build/typecheck rerun in session log. Mirror the policy explicitly in CI documentation. |
+| `R-06` | MEDIUM | Fresh `npm ci` takes ~39 min on this workstation (slow `I:` disk) and native Jest ~5 min (`--runInBand`). | CI/release engineering time; timeouts must be generous. | Consider caching + parallelism in CI; not a product defect. |
+| `R-07` | MEDIUM | Automated tests cover stores/services/white-label but **not catalog fetch, checkout, payments, or RLS paths**. | Journeys graded NOT RUN rely on static evidence only. | Add integration tests against a staging DB once B-02 resolves. |
+| `R-08` | INFO | Notifications worker (`notification-worker`) exists locally but is not deployed (part of B-04). | In-app notifications observed (924 rows) — push delivery path unverified. | Fold into B-04 reconciliation. |
+| `R-09` | LOW | Prior reports contained inaccurate sub-claims (non-existent `format.test.ts`; wrong WL env table; "Argon Commerce" identity). | Trust in historical docs. | This audit's `FINAL_INDEPENDENT_AUDIT.md` §1/§3 records corrections; dated docs cross-referenced. |
+| `R-10` | **MEDIUM** | API debug scripts (`apps/api/test_*.js`) previously carried a bearer JWT + user PII; redacted in this workspace (`SEC-019`). **Session-7 census (fingerprint-only):** read-only copies still carry 11 / 11 / 6 token-bearing script files (original / master-audit / app-redesign) with four distinct JWT-class strings — current-project `anon` (public, RLS-protected); `anon` of an unlocatable environment; `anon` of a project whose domain no longer resolves (presumed deleted); and **one forged `authenticated` test JWT** (nil-UUID subject; invalid-signature comment in source — replaces the “3 authenticated tokens” reading). No `service_role`/`sb_secret_*` values anywhere. The original repo is pushed (881 commits; `origin/main` + feature branches); anonymous fetch 404 → **private or removed (UNVERIFIED)**. | If any clone/fork exists, legacy strings + PII-era content are recoverable from history; all four strings are public-by-design or non-usable, so live-access impact is low; repository visibility remains the controlling factor. | Operator checklist: `SECURITY_CONTAINMENT_STATUS.md` §9 (repo visibility/history decision → deleted-project confirmation → environment contingency → file-by-file removal via `docs/security-evidence/sec7-remediation-map.txt` → `SESSION_HANDOFF.md` vault/rotate → re-scan). Repo gate `scripts/check-no-secrets.mjs` (+`--strict`) is the verification tool. **BLOCKED — OPERATOR ACTION.** |
+| `R-11` | MEDIUM | `apps/shopper-native/google-services.json` is now a **neutral placeholder** (old Firebase project values and API key removed in session 3). Native push/Firebase features require the merchant to generate their own config. | Android builds/push notifications fail until the merchant supplies a real Firebase config — expected for a template, but must be documented. | Procedure in `WHITE_LABEL_MERCHANT_SETUP.md` §5; placeholder marked with `REPLACE_WITH_…` tokens. |
+| `R-12` | LOW | Old-brand business artifacts (SOP docx, 2 presentations, 5 WhatsApp images, Gemini png) + a legacy PII archive remain inside `docs\` / `supabase\recovery_baseline\`. | Brand hygiene + PII at rest. | Quarantine proposal prepared (move, not delete): `WORKSPACE_AND_PRESERVATION_PLAN.md` §4 — awaiting user approval. |
+| `R-13` | MEDIUM | **Local migration history is not replay-safe from zero** — applied migration `20261017201000` issues bare `ALTER POLICY` for policies that exist only in the live DB (remote-only drift). A fresh `db reset`/`db push` from scratch will fail mid-history. | Staging/restore procedures must seed from a dump (done in `STAGING_ENVIRONMENT_PLAN.md` §2); long-term reproducibility requires a baseline-repair workstream (use `supabase/recovery_baseline/02/03_*.sql` as pre-seed or guard the ALTERs). | Track in `DATABASE_MIGRATION_RECONCILIATION.md`; decision needed before any "replay from scratch" effort. |
+| `R-14` | LOW | Legacy infra remnants: `ollama/railway.toml` + `Dockerfile.ollama` (retired Railway Ollama service), `tmp-npm-cache\` (291.4 MB), 88 `apps/api` diagnostic scripts. | Cleanup/carry-along weight at handoff. | Keep as history; exclude from public exports; delete `tmp-npm-cache` on approval (`WORKSPACE_AND_PRESERVATION_PLAN.md` §5). |
+| `R-15` | MEDIUM | The reconciled reset script (`supabase/seed/merchant_clean_reset_v2_prepared.sql`) is **prepared but never executed or syntax-validated**; the original script is stale (24 legacy objects absent live). | A reset attempt without rehearsal could fail mid-procedure — mitigated by design: hard session-variable gate + TRUNCATE **without** CASCADE (fails loudly and atomically). | Dry-run on staging once `B-02` resolves; record results in `RESET_DATA_MANIFEST.md` §8. |
+| `R-16` | MEDIUM | **No branch-scoped inventory** — stock/reservations are pharmacy-global while orders are branch-snapshotted. | Per-branch availability and fulfillment accuracy degrade as branch count grows. | Staged additive design in `BRANCH_AND_INVENTORY_ARCHITECTURE.md` §4 (Option A); migration authored only after staging + approval. |
+
+## 3. Accepted risks (explicit decisions, not silent gaps)
+
+| ID | Risk | Rationale | Since |
+| :--- | :--- | :--- | :--- |
+| `AR-01` | 5 catalog/search RPCs remain anon-executable `SECURITY DEFINER` (`get_catalog_light`, `get_popular_searches`, `search_products`, `search_products_fuzzy`, `validate_inventory`) | Public storefront must work anonymously; bodies verified read-only, no dynamic SQL, pinned search_path | SEC-001 remediation |
+| `AR-02` | `pg_trgm` extension remains installed in `public` schema (`SEC-009`) | Legacy placement; relocating across live GIN indexes is disruptive; all SECURITY DEFINER functions pin `search_path` | Accepted in prior report |
+| `AR-03` | Leaked-password protection (HaveIBeenPwned) disabled | Auth setting change requires explicit product approval | Phase B §4.4 |
+| `AR-04` | **CORRECTED (session 3, 2026-10-18)** — earlier text claimed `special_order_requests` allows anonymous INSERT (`WITH CHECK (true)`). Live policy evidence shows the INSERT policy is **`{authenticated}`-only** (`WITH CHECK (auth.uid() IS NOT NULL AND (user_id IS NULL OR user_id = auth.uid()))`). There is **no anonymous insert path**; the guest order-form path runs through authenticated sessions. No abuse-control action required for an anon surface that does not exist. | Original claim was inaccurate; corrected against live `pg_policies` + client scan (`specialOrdersApi.ts`). | SEC-3 review |
+| `AR-05` | `generate-embeddings` (and `track-order`) run with `verify_jwt=false` | Cron/server-to-server caller; `generate-embeddings` fails closed via `CRON_SECRET` bearer check (claimed, not re-run); `track-order` **source reviewed (PASS)** — folded into `B-05` for the deployed-revision check | Phase B §3; session-3 review |
+| `AR-06` | `append_search_session_query` callable by `authenticated` with arbitrary `p_user_id` (`SEC-013`, LOW) | No static caller found; revoking on static evidence alone rejected pending runtime data | Phase B §4.6 |
+
+## 4. Closed / verified items (for the record)
+
+- `SEC-001`…`SEC-011`, `SEC-008`, `SEC-009` — re-verified live in this audit (see
+  `FINAL_INDEPENDENT_AUDIT.md` §1).
+- `DB-001` (remote-only migrations reconciled), `DB-002` (auth.users FKs → 0 blocking) — re-verified.
+- `WL-002`…`WL-006` — fixed in this workspace (uncommitted); `WL-007`/`WL-014` closed in session 3 (§2 R-02 CLOSED).
+- `SEC-011` spec defect (broken `branches.service.spec.ts`) — spec rewritten against real service API;
+  verification recorded in `IMPLEMENTATION_EXECUTION_REPORT.md` §Session 2 (API Jest run).
+
+## 5. Recommended next actions (ordered)
+
+1. **Operator:** satisfy `B-01` (dump + restore rehearsal) → closes the reset gate (also unblocks staging seed).
+2. **Operator:** provision staging per `STAGING_ENVIRONMENT_PLAN.md` (cloud project preferred; seed from
+   the `B-01` dump — do **not** replay migrations from zero, `R-13`), then execute the §4 test suite and
+   `UJ-01…UJ-17` (`B-02`).
+3. **Product owner:** approve the exact statement in `SECURITY_REMEDIATION_PLAN.md` §8 to apply the two
+   prepared migrations (`B-03`) after staging verification.
+4. **Operator (security):** work `SECURITY_CONTAINMENT_STATUS.md` §9 — GitHub repo decision + legacy
+   environment contingency + string removal in the read-only copies
+   (`docs/security-evidence/sec7-remediation-map.txt`) + `SESSION_HANDOFF.md` vaulting (`R-10`).
+5. **Engineering:** reconcile edge-function drift (`B-04`) and close the deployed-revision check for
+   `track-order` (`B-05`).
+6. **User:** approve quarantine moves (`R-12`) and `tmp-npm-cache` cleanup (`R-14`); then re-run the
+   straggler scan + `check-white-label.mjs` to confirm.
+7. **Engineering:** archive the workspace (`WORKSPACE_AND_PRESERVATION_PLAN.md` §3) after all edits are
+   final; keep the region as the recovery mechanism (`R-01`).
+8. **Engineering (post-staging):** dry-run the reconciled reset v2 (`R-15`); author the branch-scoped
+   inventory phase-1 additive migration (`R-16`); add the branch filter to `OrdersManager`.
+
+## 6. Session-5 addendum (2026-10-19)
+
+- Requirements reconciliation completed: `MASTER_REQUIREMENTS_RECONCILIATION.md` — every master-prompt
+  area graded with evidence; no gate upgrade follows from it.
+- New console modules (uncommitted, build-gated): returns, audit log, branches (read-only) + web
+  customer prescriptions; 27 new tests (15 domain + 12 web logic) all green.
+- Reset program: original seed script found **stale** (legacy schema) → `RESET_DATA_MANIFEST.md` +
+  gated, never-executed v2 script + `POST_RESET_VALIDATION.md`; execution remains **BLOCKED** behind
+  `B-01`/`B-02`.
+- Live read-only evidence refresh (counts, enums, RPC signatures, advisors) — no DDL/DML, no deploys.
+- No change to `B-01`–`B-05`, `R-01`, or any gate decision.

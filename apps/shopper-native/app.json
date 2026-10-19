@@ -1,0 +1,171 @@
+{
+  "expo": {
+    "name": "Cure Market",
+    "slug": "cure-market",
+    "version": "1.0.0",
+    "icon": "./assets/app-icon.png",
+    "scheme": "shopper",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-mark.png",
+      "imageWidth": 280,
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.curemarket.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": [
+          "remote-notification"
+        ],
+        "NSLocationWhenInUseUsageDescription": "نستخدم موقعك الحالي لتحديد عنوان التوصيل بدقة ومساعدة السائق في الوصول الصحيح."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon-foreground.png",
+        "backgroundColor": "#0E7E74"
+      },
+      "package": "com.curemarket.app",
+      "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "versionCode": 54,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "www.example.com",
+              "pathPrefix": "/reset-password"
+            },
+            {
+              "scheme": "https",
+              "host": "www.example.com",
+              "pathPrefix": "/auth-callback"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/brand-mark.png"
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-mark.png",
+          "imageWidth": 280,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "newArchEnabled": true,
+            "enableProguardInReleaseBuilds": true,
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          },
+          "ios": {
+            "newArchEnabled": true
+          }
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "نحتاج إذن الكاميرا لمسح باركود المنتجات أثناء عمل الصيدلي.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "نحتاج الوصول إلى الصور لرفع إيصال التحويل عند الدفع بفودافون كاش أو إنستاباي."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "نستخدم موقعك الحالي لتحديد عنوان التوصيل بدقة ومساعدة السائق في الوصول الصحيح."
+        }
+      ],
+      "expo-web-browser",
+      "expo-video",
+      "./plugins/withFirebaseManifest.cjs",
+      [
+        "expo-notifications",
+        {
+          "color": "#0E7E74",
+          "icon": "./assets/adaptive-icon-foreground.png",
+          "defaultChannel": "orders"
+        }
+      ],
+      "@react-native-firebase/app",
+      "@react-native-firebase/messaging",
+      "./plugins/withHermescPatch.cjs",
+      "./plugins/withAndroidReleaseQuality.cjs"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "runtimeVersion": "1.0.1",
+    "extra": {
+      "merchant": {
+        "merchantId": "cure-market",
+        "nameAr": "كيور ماركت",
+        "nameEn": "Cure Market",
+        "taglineAr": "رعاية صحية ومنتجات يومية موثوقة لباب بيتك",
+        "taglineEn": "Trusted pharmacy, wellness & daily essentials delivered",
+        "colors": {
+          "primary": "#0E7E74",
+          "primaryLight": "#E8F6F4",
+          "primaryDark": "#085B54",
+          "accent": "#D97706",
+          "accentLight": "#FEF3C7"
+        },
+        "contact": {
+          "supportPhone": "+201000000000",
+          "whatsappPhone": "201000000000",
+          "supportEmail": "lumensprache@gmail.com"
+        },
+        "currency": {
+          "code": "EGP",
+          "symbolAr": "ج.م",
+          "symbolEn": "EGP",
+          "freeDeliveryThreshold": 300
+        },
+        "features": {
+          "enablePrescriptions": true,
+          "enableManualPayments": true,
+          "enableLoyalty": true,
+          "enableDriverApplication": true
+        }
+      }
+    }
+  }
+}

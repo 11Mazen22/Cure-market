@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "_comment": "White-Template Commercial Model B (Dedicated Instance per Merchant) Configuration Template",
+  "merchantId": "cure-market",
+  "nameAr": "كيور ماركت",
+  "nameEn": "Cure Market",
+  "taglineAr": "رعاية صحية ومنتجات يومية موثوقة لباب بيتك",
+  "taglineEn": "Trusted healthcare, wellness & daily essentials delivered",
+  "logoUrl": null,
+  "colors": {
+    "primary": "#0E7E74",
+    "primaryLight": "#E8F6F4",
+    "primaryDark": "#085B54",
+    "accent": "#D97706"
+  },
+  "contact": {
+    "supportPhone": "+201000000000",
+    "whatsappPhone": "201000000000",
+    "supportEmail": "lumensprache@gmail.com",
+    "websiteUrl": "https://curemarket.app"
+  },
+  "currency": {
+    "code": "EGP",
+    "symbolAr": "ج.م",
+    "symbolEn": "EGP",
+    "freeDeliveryThreshold": 300
+  },
+  "features": {
+    "enablePrescriptions": true,
+    "enableManualPayments": true,
+    "enablePromoCodes": true,
+    "enableLoyalty": true,
+    "enableDriverApplication": true,
+    "enableAiAssistant": true
+  },
+  "infrastructure": {
+    "deploymentModel": "dedicated-instance-per-merchant",
+    "supabaseProjectRef": "<merchant-supabase-project-ref>",
+    "supabaseUrl": "https://<merchant-supabase-project-ref>.supabase.co",
+    "apiBaseUrl": "https://api.example-merchant.com"
+  }
+}

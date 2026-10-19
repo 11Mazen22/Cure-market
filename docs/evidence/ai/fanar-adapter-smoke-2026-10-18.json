@@ -1,0 +1,64 @@
+{
+  "kind": "fanar-adapter-live-smoke",
+  "generatedAt": "2026-10-18T20:09:42.636Z",
+  "baseUrl": "https://api.fanar.qa",
+  "note": "Verdicts and shapes only; prompts/completions and the API key are never recorded. Executed with maxRetries=0.",
+  "checks": [
+    {
+      "name": "listModels",
+      "verdict": "PASS",
+      "ms": 500,
+      "status": 200,
+      "modelCount": 13,
+      "at": "2026-10-18T20:09:39.871Z"
+    },
+    {
+      "name": "chatCompletion",
+      "verdict": "PASS",
+      "ms": 739,
+      "status": 200,
+      "providerModel": "/fanar/Fanar-S-1-7B-20241231",
+      "hasContent": true,
+      "contentLength": 6,
+      "finishReason": "stop",
+      "usage": {
+        "promptTokens": 19,
+        "completionTokens": 3,
+        "totalTokens": 22
+      },
+      "at": "2026-10-18T20:09:40.614Z"
+    },
+    {
+      "name": "streamChatCompletion",
+      "verdict": "PASS",
+      "ms": 906,
+      "status": 200,
+      "contentType": "text/event-stream; charset=utf-8",
+      "aggregatedChars": 33,
+      "at": "2026-10-18T20:09:41.520Z"
+    },
+    {
+      "name": "unauthorized-model-classification",
+      "verdict": "PASS",
+      "ms": 508,
+      "status": 422,
+      "at": "2026-10-18T20:09:42.028Z"
+    },
+    {
+      "name": "auth-failure-classification",
+      "verdict": "PASS",
+      "ms": 607,
+      "status": 401,
+      "at": "2026-10-18T20:09:42.635Z"
+    },
+    {
+      "name": "key-never-in-results",
+      "verdict": "PASS",
+      "at": "2026-10-18T20:09:42.636Z"
+    }
+  ],
+  "summary": {
+    "pass": 6,
+    "fail": 0
+  }
+}

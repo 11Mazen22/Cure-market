@@ -1,0 +1,97 @@
+# COMMERCIAL RELEASE GATE
+
+**Decision date:** 2026-10-17 (independent audit pass) · re-affirmed 2026-10-18 (session 2: no gate
+upgrade — blocking prerequisites unchanged) · re-affirmed session-3 continuation 2026-10-18 (fixes
+prepared, evidence hardened; **no gate upgrade** — `B-01`/`B-02` still open) · re-affirmed session 4
+2026-10-18 (AI platform built/tested; deployment NOT RUN) · re-affirmed session 5 2026-10-19
+(reconciliation + new console modules; **no gate upgrade** — `B-01`/`B-02` still open) · re-affirmed
+session 6 2026-10-19 (credential re-scan, reset r3 FK fixes, branch phase-1 prepared, admin branch
+filter shipped; **no gate upgrade** — `B-01`/`B-02`/`R-10` still open) · re-affirmed session 7
+2026-10-19 (fingerprint-only credential census, forged-token reclassification, repo secrets gate in
+`lint`; **no gate upgrade** — `B-01`/`B-02`/`R-10` still open)
+**Decision:** **ALL GATES DENIED — overall status `NOT READY — BLOCKERS REMAIN`**
+**Rule:** a gate may be granted only when every prerequisite row below shows Verified evidence
+referenced in this docs set. No gate is granted on the basis of prior self-reported claims alone
+(see `FINAL_INDEPENDENT_AUDIT.md` §3 for claims that proved inaccurate).
+
+---
+
+## 1. Gate definitions and decisions
+
+### Gate 1 — READY FOR CONTROLLED DEMO
+
+| # | Prerequisite | Evidence status |
+| :--- | :--- | :--- |
+| 1.1 | Demo environment isolated from live pharmacy data (staging project or strictly read-only demo script) | **BLOCKED** — no staging project exists; live DB is the only environment (`B-02`) |
+| 1.2 | Typechecks/builds/tests pass in the isolated workspace | **VERIFIED, re-run (continuation)**: shopper-web `tsc --noEmit` exit 0; native Jest 12/12 suites, 162/162 tests exit 0 (192 s); `check-no-console` exit 0; shopper-web `vite build` exit 0 (2m 2s). Session-2 runs in `IMPLEMENTATION_EXECUTION_REPORT.md` §Session 2. **Session 4:** gateway 117/117, native 13/13 suites, build+gates exit 0. **Session 5 (2026-10-19):** typecheck + no-console + white-label (40 surfaces) exit 0; `vite build` exit 0; domain-prescriptions 15/15; web-logic 12/12 |
+| 1.3 | No live-merchant branding on demo-facing surfaces | **VERIFIED (2026-10-18)** — full rebrand to Cure Market; **hardened** `check-white-label.mjs` (40 strict surfaces, broader variant patterns) exit `0`, no backlog; continuation closed slug/EAS/Firebase/dev-script stragglers; internal residuals listed in `WHITE_LABEL_MERCHANT_SETUP.md` §12 |
+| 1.4 | No open CRITICAL/HIGH security exploit path reachable in the demo flow | **VERIFIED for prior findings** (SEC-001…SEC-011 re-confirmed live); SEC-012/014 **fix migrations prepared (unapplied)** with test matrix — no proven demo-flow exploit path via PostgREST |
+| 1.5 | Rollback path for anything the demo writes | **NOT AVAILABLE** — no verified DB restore capability (`B-01`) |
+
+➡️ **Decision: DENIED.** Nearest blockers: 1.1, 1.5 (both stem from `B-01`/`B-02`).
+
+### Gate 2 — READY FOR LIMITED PILOT
+
+Adds to Gate 1:
+
+| # | Prerequisite | Evidence status |
+| :--- | :--- | :--- |
+| 2.1 | All critical user journeys executed end-to-end in staging with recorded results | **NOT RUN** — 0/17 executed (`CRITICAL_USER_JOURNEY_MATRIX.md`) |
+| 2.2 | Verified full backup + restore rehearsal | **BLOCKED** (`B-01`) |
+| 2.3 | All MEDIUM findings either fixed or explicitly accepted in writing | **PARTIAL** — SEC-012/014 **fixes prepared as unapplied migrations** (awaiting authorization, `SECURITY_REMEDIATION_PLAN.md` §8); `AR-*` accepted risks documented but not owner-signed |
+| 2.4 | `track-order` handler auth reviewed | **SOURCE REVIEWED (PASS)** — deployed-revision check pending via `B-04` (`B-05`) |
+| 2.5 | Edge-function repo/remote drift reconciled | **PENDING** (`B-04`) |
+
+➡️ **Decision: DENIED.**
+
+### Gate 3 — READY FOR COMMERCIAL RELEASE
+
+Adds to Gate 2:
+
+| # | Prerequisite | Evidence status |
+| :--- | :--- | :--- |
+| 3.1 | Gates 1–2 granted | DENIED |
+| 3.2 | Backups: automated cadence + restore drill recorded (`SAFE_BACKUP_AND_RESTORE_RUNBOOK.md` §7) | NOT IMPLEMENTED |
+| 3.3 | Operator runbooks complete (merchant onboarding, backup/restore, incident rollback) | PARTIAL (`WHITE_LABEL_MERCHANT_SETUP.md`, `SAFE_BACKUP_AND_RESTORE_RUNBOOK.md` exist; incident process not written) |
+| 3.4 | Business/legal requirements for pharmacy commerce in the target jurisdiction confirmed by the business (licensing, data protection, payment rules) | **OUT OF SCOPE of this audit — must be confirmed by the business; no compliance claim is made anywhere in this docs set** |
+| 3.5 | Uncommitted workspace preserved in durable VCS (`R-01`) | NOT DONE — mitigation in progress: secret-scanned source archive plan (`WORKSPACE_AND_PRESERVATION_PLAN.md` §3) |
+
+➡️ **Decision: DENIED.**
+
+## 2. What would flips each gate (concrete, minimal evidence)
+
+1. `B-01` closed: dump hash + `pg_restore` exit 0 + parity counts recorded in
+   `SAFE_BACKUP_AND_RESTORE_RUNBOOK.md` appendix.
+2. `B-02` closed: journey matrix updated from NOT RUN to executed results on a scratch instance.
+3. `B-03`/`B-04`/`B-05` closed or formally accepted in writing by the product owner (record the
+   decision and date in `REMAINING_BLOCKERS_AND_RISKS.md`).
+4. `R-01` closed: workspace committed to a private repo or exported as a verified patch set.
+5. `R-02` — **CLOSED** (2026-10-18, session 3): locale copy rebranded and internal identifiers
+   renamed; no merchant-copy action remains for onboarding.
+
+## 3. Master-prompt release gates A–H (session-5 mapping)
+
+The master prompt's final gate set (A–H) reconciled in `MASTER_REQUIREMENTS_RECONCILIATION.md` §19 —
+current standing against the evidence:
+
+| Gate | Subject | Status | Blocking evidence |
+| :--- | :--- | :--- | :--- |
+| A | Architecture | **PARTIAL** | branch-scoped inventory not implemented (`BRANCH_AND_INVENTORY_ARCHITECTURE.md` §4); prescriptions base-DDL drift documented |
+| B | Security & data protection | **FIX-PENDING** | `SEC-001…011` verified; `SEC-012`/`SEC-014` prepared, awaiting authorization (`B-03`) |
+| C | Recovery | **BLOCKED** | `B-01` (no dump + verified restore) |
+| D | Application functionality | **NOT RUN** | 0/17 journeys executed — staging required (`B-02`) |
+| E | Intelligence & analytics | **PARTIAL** | AI platform provisionally accepted (session 4); analytics branch dimension pending |
+| F | Greenfield readiness | **BLOCKED** | reset gate + reconciled v2 dry-run (staging) not yet performed |
+| G | Controlled demo | **BLOCKED** | requires isolated demo environment (`B-01`/`B-02`) |
+| H | Commercial release | **BLOCKED** | depends on A–G |
+
+This mapping upgrades nothing — it exists so the manual's gate letters and the gate set above cannot
+be confused.
+
+## 4. Signature block (to be completed by humans; this audit cannot sign)
+
+| Role | Name | Date | Decision |
+| :--- | :--- | :--- | :--- |
+| Engineering owner | ________ | ____ | ☐ approve / ☐ reject |
+| Product owner | ________ | ____ | ☐ approve / ☐ reject |
+| Security reviewer | ________ | ____ | ☐ approve / ☐ reject |
