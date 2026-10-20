@@ -89,6 +89,13 @@ healthy.
   ("Hello! I'm at Cure Market.") with the same model and tool path. CORS
   preflight and POST from `http://127.0.0.1:5173` both returned 200 with
   `Access-Control-Allow-Origin: *`.
+- Live-site check: `https://unitedpharmacy.net` serves
+  `/assets/index-EF4HLdoq.js`, whose bundle references project
+  `gntpxffonjvnvadjclpl`, the `ai-gateway` function, and the `not_configured`
+  error mapping. The deployed storefront therefore calls the gateway that was
+  fixed. The bundle does **not** contain the newest resend-confirmation UI
+  strings, so the latest client auth changes still require an authorized
+  deployment.
 - The client already distinguishes `not_configured` from network/HTTP failures,
   so a future missing key renders an honest "not enabled" message rather than a
   misleading connection error.

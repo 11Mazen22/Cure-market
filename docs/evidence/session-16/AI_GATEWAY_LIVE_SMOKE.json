@@ -82,6 +82,15 @@
     "accessControlAllowMethods": "POST, GET, OPTIONS",
     "testedOrigin": "http://127.0.0.1:5173"
   },
+  "liveSiteCheck": {
+    "url": "https://unitedpharmacy.net",
+    "mainBundle": "/assets/index-EF4HLdoq.js",
+    "referencesProductionProject": true,
+    "referencesAiGateway": true,
+    "hasNotConfiguredHandling": true,
+    "hasNewestClientAuthStrings": false,
+    "note": "The deployed storefront calls the fixed gateway. The latest client auth UI changes still need an authorized deployment."
+  },
   "secretHandling": "FANAR_API_KEY was written directly from the operator-provided local file to Supabase function secrets via --env-file. The value is not present in this evidence, the repository, or tool output.",
   "notes": [
     "Before the key was configured, health returned configured=false and chat failed closed with 503 not_configured.",
