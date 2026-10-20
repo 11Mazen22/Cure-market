@@ -37,13 +37,14 @@ the public anon key.
 | `apps/api` | NestJS backend (driver document uploads, notification worker) |
 | `supabase/functions` | Edge functions invoked by the apps or by schedules |
 | `supabase/migrations` | Database schema migrations (not applied in Phase 2) |
-| `apps/admin` | Currently only a local build output directory (no source app) |
+| `.env.example` (per app) | Placeholder configuration templates; copy to the gitignored `.env.local` / `.env` |
 
 ## Local environment files
 
-The sanitized template ships **no** env files (`.env*` was stripped during
-sanitization). `.gitignore` matches `.env` / `.env.local` at any depth, so a
-local file cannot be committed or exported with the template.
+The sanitized template ships **no live** env files; each app includes a
+placeholder `.env.example` that is safe to commit. `.gitignore` matches `.env` /
+`.env.local` at any depth, so a local file cannot be committed or exported with
+the template.
 
 Local test enablement (2026-10-18, operator request): two gitignored files were
 added so the apps can boot and be smoke-tested against the authorized Supabase

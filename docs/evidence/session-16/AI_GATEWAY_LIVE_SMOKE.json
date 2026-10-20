@@ -1,0 +1,91 @@
+{
+  "generatedAt": "2026-10-20T02:55:30Z",
+  "projectRef": "gntpxffonjvnvadjclpl",
+  "function": "ai-gateway",
+  "health": {
+    "ok": true,
+    "configured": true,
+    "routableModels": 14,
+    "observedAt": "2026-10-20T02:29:30Z"
+  },
+  "chat": [
+    {
+      "locale": "en",
+      "surface": "storefront",
+      "prompt": "Hello! In one short sentence, what can you help me with in this pharmacy store?",
+      "httpStatus": 200,
+      "reply": "I can assist you with searching for products, checking the status of your order, and providing information about our branches. For specific medication questions, please consult the pharmacist.",
+      "route": {
+        "task": "product_discovery",
+        "model": "Fanar-S-1-7B",
+        "providerModel": "/fanar/Fanar-S-1-7B-20241231",
+        "auto": true,
+        "fallbackUsed": false
+      },
+      "tools": [
+        {
+          "tool": "search_catalog",
+          "ok": true,
+          "ms": 7197
+        }
+      ]
+    },
+    {
+      "locale": "en",
+      "surface": "storefront",
+      "prompt": "Do you currently sell any product with code S16QA-3f147bdf? Answer briefly.",
+      "httpStatus": 200,
+      "reply": "I'm sorry but I can't provide real-time inventory information. Please check our catalog or contact customer service directly for current product availability.",
+      "route": {
+        "task": "product_discovery",
+        "model": "Fanar-S-1-7B",
+        "providerModel": "/fanar/Fanar-S-1-7B-20241231",
+        "auto": true,
+        "fallbackUsed": false
+      },
+      "tools": [
+        {
+          "tool": "search_catalog",
+          "ok": true,
+          "ms": 2207
+        }
+      ]
+    },
+    {
+      "locale": "en",
+      "surface": "storefront",
+      "prompt": "Say hello and name the store in one short sentence.",
+      "note": "Exact browser request shape, including merchant display context.",
+      "httpStatus": 200,
+      "reply": "Hello! I'm at Cure Market.",
+      "route": {
+        "task": "product_discovery",
+        "model": "Fanar-S-1-7B",
+        "providerModel": "/fanar/Fanar-S-1-7B-20241231",
+        "auto": true,
+        "fallbackUsed": false
+      },
+      "tools": [
+        {
+          "tool": "search_catalog",
+          "ok": true,
+          "ms": 2176
+        }
+      ]
+    }
+  ],
+  "cors": {
+    "preflightStatus": 200,
+    "postStatus": 200,
+    "accessControlAllowOrigin": "*",
+    "accessControlAllowHeaders": "authorization, x-client-info, apikey, content-type, x-ai-surface",
+    "accessControlAllowMethods": "POST, GET, OPTIONS",
+    "testedOrigin": "http://127.0.0.1:5173"
+  },
+  "secretHandling": "FANAR_API_KEY was written directly from the operator-provided local file to Supabase function secrets via --env-file. The value is not present in this evidence, the repository, or tool output.",
+  "notes": [
+    "Before the key was configured, health returned configured=false and chat failed closed with 503 not_configured.",
+    "After the key was configured, health returned configured=true and both chat turns completed with HTTP 200.",
+    "The second prompt confirms the removed synthetic catalog item is not returned."
+  ]
+}

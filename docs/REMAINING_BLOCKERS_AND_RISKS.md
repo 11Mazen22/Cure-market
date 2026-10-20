@@ -369,3 +369,57 @@ provisioning removed as a prerequisite; Git push and Vercel/Git deploys stayed o
   one-step operator action is in `SESSION_15_BLOCKERS_AND_REQUIRED_ACTIONS.md` section 3.
 - Git: local commit only; remote `main` remains `d3eaeab`. Release status unchanged:
   `NOT READY - BLOCKERS REMAIN`.
+
+## 10. Session-16 addendum - AI gateway, auth configuration, cleanup (2026-10-20)
+
+### Resolved this session
+
+- **AI assistant ("connection issue")** - the `ai-gateway` Edge Function was not deployed (404).
+  It is now deployed, the `FANAR_API_KEY` function secret is configured, health reports
+  `configured:true` with 14 routable models, and two live storefront turns returned HTTP 200
+  with real Fanar responses and successful `search_catalog` tool calls. Evidence:
+  `docs/evidence/session-16/AI_GATEWAY_LIVE_SMOKE.json`. The key itself was never printed,
+  committed, or passed as a CLI argument.
+- **Auth redirect configuration** - `supabase/config.toml` now declares the production site URL
+  and an explicit redirect allow-list (production, localhost/127.0.0.1 3000/5173/8081,
+  `shopper://**`, `exp://**`); `supabase config push` applied 2 properties and preserved SMTP.
+  Invalid-token callbacks to localhost and production both returned `303` with the expected
+  `otp_expired` fragment, proving the allow-list is honored.
+- **Client auth behavior** - duplicate signups no longer report false success; timeouts,
+  unconfirmed email, resend-confirmation, forgot-password delivery failure, and callback
+  hash errors are handled honestly. The operator confirmed sign-in/sign-up work; no automated
+  browser E2E was run (browser disconnected).
+- **Synthetic residue** - all session-16 test users, prescriptions, storage objects, order,
+  reservation, product, coupon, stock/inventory rows, and review history were deleted. A
+  zero-residue query returned 0 for every identifier. Evidence:
+  `docs/evidence/session-16/CLEANUP_VERIFICATION.json`. No pre-existing business data was
+  touched.
+
+### New blocker
+
+**`B-08` - PostgREST schema-cache cold start can hide role-scoped functions (availability).**
+
+- Observed at the start of the session-16 production phase: ~230 role-scoped functions were
+  absent from PostgREST's cache, including `reserve_inventory`; checkout failed until a
+  management-API `notify pgrst, 'reload schema'` healed the cache in about 5 s.
+- Storage logs concurrently showed `Warp server error: Thread killed by timeout manager`.
+- No data loss, auth bypass, or RLS finding; this is an availability/operational risk.
+- Workaround: keep the manual reload runbook; monitor function availability after deploys and
+  cold starts; raise with Supabase support if it recurs. `B-02` still prevents a formal
+  staging-only mitigation test.
+
+### Still open
+
+- `B-02` no staging environment; `UJ-18` destructive reset gate-closed.
+- `R-10` / `SEC-019` operator repository/history/credential housekeeping.
+- `AR-03` leaked-password protection approved but not enabled (no management-API token path).
+- `apps/api` builds but has no reachable Postgres credentials in this workspace; notification
+  worker remains disabled.
+- Browser E2E for the web UI (AI bubble, checkout, admin) was not run because the desktop
+  browser is disconnected. Auth was operator-confirmed; AI was verified at the HTTP layer.
+- No push or Vercel/Git-connected deploy was performed. Client-side fixes remain local; the
+  deployed site receives the gateway fix immediately but not the client changes.
+
+Journey aggregate unchanged: **11 PASS / 4 PARTIAL / 2 NOT TESTED** within UJ-01..17;
+UJ-18 BLOCKED, UJ-19 RESOLVED. Release status unchanged:
+`NOT READY - BLOCKERS REMAIN`.

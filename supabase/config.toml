@@ -18,3 +18,23 @@ entrypoint = "./functions/process-return/index.ts"
 # reject them before the handler runs. See docs/SESSION_9_EXECUTION_REPORT.md (B-05).
 [functions.track-order]
 verify_jwt = false
+
+# ── Auth URL configuration (production) ──────────────────────────────────────
+# The confirmation / recovery / magic links must land on a real app origin.
+# Remote Site URL was http://localhost:3000 (developer machine only) and the
+# local dev port 3000 was missing from the redirect allow-list, so links
+# generated from a localhost:3000 session fell back to a dead origin.
+# Keep the existing production + native entries; add both local dev ports.
+[auth]
+site_url = "https://unitedpharmacy.net"
+additional_redirect_urls = [
+  "https://unitedpharmacy.net/**",
+  "https://unitedpharmacy.io/**",
+  "http://localhost:3000/**",
+  "http://127.0.0.1:3000/**",
+  "http://localhost:5173/**",
+  "http://127.0.0.1:5173/**",
+  "http://localhost:8081/**",
+  "shopper://**",
+  "exp://**",
+]

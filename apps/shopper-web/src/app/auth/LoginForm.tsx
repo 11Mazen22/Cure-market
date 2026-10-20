@@ -8,7 +8,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../../hooks/useAuth";
 import { useLanguage } from "../../contexts/LanguageContext";
-import { AccountInactiveError, AccountSuspendedError } from "../../contexts/AuthContext";
+import { AccountInactiveError, AccountSuspendedError, EmailNotConfirmedError } from "../../contexts/AuthContext";
 import { cn } from "../components/UI";
 import { createLoginSchema, type LoginFormValues } from "./authSchemas";
 import { AuthDivider, GoogleButton } from "./GoogleButton";
@@ -26,12 +26,15 @@ export default function LoginForm({
   from = "",
   registrationComplete = false,
 }: LoginFormProps) {
-  const { login }     = useAuth();
+  const { login, resendConfirmation } = useAuth();
   const { lang }      = useLanguage();
   const navigate      = useNavigate();
   const isArabic      = lang === "ar";
   const schema        = useMemo(() => createLoginSchema(lang), [lang]);
   const [showPwd, setShowPwd] = useState(false);
+  const [confirmationEmail, setConfirmationEmail] = useState("");
+  const [resendBusy, setResendBusy] = useState(false);
+  const [credentialHint, setCredentialHint] = useState(false);
 
   const form = useForm<LoginFormValues>({
     resolver:      zodResolver(schema),
@@ -45,7 +48,35 @@ export default function LoginForm({
   const isSubmitting = form.formState.isSubmitting;
   const rootError    = form.formState.errors.root?.message;
 
+  const handleResend = async (email: string) => {
+    if (!email.trim()) return;
+    setResendBusy(true);
+    try {
+      await resendConfirmation(email);
+      toast.success(
+        isArabic
+          ? "أُعيد إرسال رسالة التأكيد. راجع بريدك (ومجلد الرسائل غير المرغوب فيها)."
+          : "Confirmation email sent again. Check your inbox and spam folder.",
+      );
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : "";
+      toast.error(
+        /rate limit|too many/i.test(msg)
+          ? (isArabic
+              ? "تم إرسال رسائل كثيرة مؤخرًا. انتظر قليلًا ثم حاول مجددًا."
+              : "Too many emails were sent recently. Please wait a moment and try again.")
+          : (isArabic
+              ? "تعذّر إرسال رسالة التأكيد الآن. حاول بعد قليل."
+              : "Couldn't send the confirmation email right now. Please try again shortly."),
+      );
+    } finally {
+      setResendBusy(false);
+    }
+  };
+
   const onSubmit = form.handleSubmit(async (values) => {
+    setCredentialHint(false);
+    setConfirmationEmail("");
     try {
       const result = await login({ email: values.email, password: values.password });
       toast.success(isArabic ? "تم تسجيل الدخول بنجاح." : "Signed in successfully.");
@@ -55,6 +86,14 @@ export default function LoginForm({
         role === "driver" ? "/driver" : "/";
       navigate(from.trim() || dest, { replace: true });
     } catch (error) {
+      if (error instanceof EmailNotConfirmedError) {
+        setConfirmationEmail(error.email || values.email);
+        const msg = isArabic
+          ? "يجب تأكيد بريدك الإلكتروني قبل تسجيل الدخول."
+          : "Please confirm your email address before signing in.";
+        form.setError("root", { message: msg });
+        return;
+      }
       if (error instanceof AccountSuspendedError) {
         navigate("/suspended", { state: error.suspensionData, replace: true });
         return;
@@ -69,6 +108,7 @@ export default function LoginForm({
       const message = error instanceof Error
         ? error.message
         : isArabic ? "تعذر تسجيل الدخول الآن." : "Unable to sign in right now.";
+      setCredentialHint(/invalid email or password/i.test(message));
       form.setError("root", { message });
       toast.error(message);
     }
@@ -84,9 +124,23 @@ export default function LoginForm({
       {/* Registration-complete banner */}
       {registrationComplete && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
-          {isArabic
-            ? "تم إنشاء الحساب — راجع بريدك الإلكتروني ثم سجل الدخول."
-            : "Account created — check your email, then sign in below."}
+          <p>
+            {isArabic
+              ? "تم إنشاء الحساب — راجع بريدك الإلكتروني ثم سجل الدخول."
+              : "Account created — check your email, then sign in below."}
+          </p>
+          {defaultEmail ? (
+            <button
+              type="button"
+              onClick={() => handleResend(defaultEmail)}
+              disabled={resendBusy}
+              className="mt-2 text-xs font-bold text-emerald-900 underline decoration-emerald-400 underline-offset-2 disabled:opacity-50"
+            >
+              {resendBusy
+                ? (isArabic ? "جارٍ الإرسال…" : "Sending…")
+                : (isArabic ? "لم تصلك الرسالة؟ أعد إرسالها" : "Didn't get it? Resend the email")}
+            </button>
+          ) : null}
         </div>
       )}
 
@@ -103,6 +157,38 @@ export default function LoginForm({
       {rootError && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
           {rootError}
+        </div>
+      )}
+
+      {/* Invalid-credentials hint: Google-only accounts and forgotten passwords
+          are by far the most common causes, and the generic Supabase error
+          gives the user no way to tell them apart. */}
+      {credentialHint && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium leading-6 text-amber-900">
+          {isArabic
+            ? "إذا أنشأت هذا الحساب عبر Google، فاستخدم زر «المتابعة باستخدام Google» بالأعلى. وإذا كان لديك حساب بكلمة مرور، فاستخدم «نسيت كلمة المرور؟»."
+            : "If you created this account with Google, use “Continue with Google” above. If you have a password account, use “Forgot password?” to reset it."}
+        </div>
+      )}
+
+      {/* Email-not-confirmed: resend without leaving the page */}
+      {confirmationEmail && (
+        <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900">
+          <p>
+            {isArabic
+              ? "لم يصلك رابط التأكيد؟ يمكنك إعادة إرساله الآن."
+              : "Didn't receive the confirmation link? You can resend it now."}
+          </p>
+          <button
+            type="button"
+            onClick={() => handleResend(confirmationEmail)}
+            disabled={resendBusy}
+            className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold underline decoration-teal-400 underline-offset-2 disabled:opacity-50"
+          >
+            {resendBusy
+              ? (isArabic ? "جارٍ الإرسال…" : "Sending…")
+              : (isArabic ? "إعادة إرسال رسالة التأكيد" : "Resend confirmation email")}
+          </button>
         </div>
       )}
 

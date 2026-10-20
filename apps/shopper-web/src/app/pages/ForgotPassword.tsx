@@ -42,15 +42,28 @@ export default function ForgotPassword() {
       if (error) throw error;
       setSentEmail(email.trim());
       setSent(true);
-    } catch {
-      // Deliberately generic and always the "sent" outcome regardless of
-      // whether the email exists — never confirm/deny account existence
-      // through a password-reset form, that's a real account-enumeration
-      // leak. Supabase itself returns success even for an unknown email for
-      // the same reason; this keeps that behavior even if the network call
-      // itself fails.
-      setSentEmail(email.trim());
-      setSent(true);
+    } catch (error) {
+      // Supabase returns 200 for unknown addresses (anti-enumeration), so any
+      // error here is an infrastructure failure — the mail was NOT sent. The
+      // old version swallowed this and showed "check your email" anyway, which
+      // is precisely how users ended up waiting for a reset link that never
+      // existed. Never reveal whether the address is registered; just report
+      // that delivery failed.
+      const status = (error as { status?: number }).status;
+      const message = error instanceof Error ? error.message : "";
+      const rateLimited =
+        status === 429 ||
+        /rate limit|too many/i.test(message);
+
+      form.setError("root", {
+        message: rateLimited
+          ? (isArabic
+              ? "تم إرسال رسائل كثيرة مؤخرًا. انتظر قليلًا ثم حاول مجددًا."
+              : "Too many emails were sent recently. Please wait a moment and try again.")
+          : (isArabic
+              ? "تعذّر إرسال رسالة إعادة التعيين الآن. تحقق من اتصالك وحاول مجددًا."
+              : "Couldn't send the reset email right now. Check your connection and try again."),
+      });
     }
   });
 

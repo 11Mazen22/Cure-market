@@ -79,6 +79,36 @@ export class AccountInactiveError extends Error {
   }
 }
 
+/**
+ * The email/password pair was correct but the address has not been confirmed
+ * yet. The login form uses this to offer a one-click "resend confirmation"
+ * instead of the misleading "invalid email or password" message.
+ */
+export class EmailNotConfirmedError extends Error {
+  readonly email: string;
+  constructor(email: string) {
+    super("EMAIL_NOT_CONFIRMED");
+    this.name = "EmailNotConfirmedError";
+    this.email = email;
+  }
+}
+
+/**
+ * Supabase deliberately returns HTTP 200 for signUp() with an already-registered
+ * address (anti-enumeration). The only signal is a user object with an empty
+ * `identities` array and no confirmation email being sent. Treating that as a
+ * fresh registration is what made "create account" appear to succeed while no
+ * verification mail ever arrived.
+ */
+export class EmailAlreadyRegisteredError extends Error {
+  readonly email: string;
+  constructor(email: string) {
+    super("EMAIL_ALREADY_REGISTERED");
+    this.name = "EmailAlreadyRegisteredError";
+    this.email = email;
+  }
+}
+
 export interface UserProfile {
   id: string;
   email: string;
@@ -110,6 +140,10 @@ interface LoginResult {
 
 interface RegisterResult {
   session: Session | null;
+  /** True when the account exists but still needs email confirmation. */
+  pendingConfirmation?: boolean;
+  /** True when the address was already registered before this attempt. */
+  existingAccount?: boolean;
 }
 
 interface AuthContextValue {
@@ -121,6 +155,7 @@ interface AuthContextValue {
   loginWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  resendConfirmation: (email: string) => Promise<void>;
   isAdmin: boolean;
   isManager: boolean;
   isPharmacist: boolean;
@@ -597,6 +632,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (error) {
+        const errorCode = (error as { code?: string }).code;
+        if (
+          errorCode === "email_not_confirmed" ||
+          /email not confirmed/i.test(error.message)
+        ) {
+          throw new EmailNotConfirmedError(email.trim().toLowerCase());
+        }
         if (error.message.includes("Invalid login credentials")) {
           throw new Error("Invalid email or password.");
         }
@@ -662,16 +704,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       phone,
     }: RegisterPayload): Promise<RegisterResult> => {
       const supabase = getSupabaseClient();
-      // Confirmed live bug: this call never set emailRedirectTo, so the
-      // confirmation email's link was entirely dictated by the Supabase
-      // project's dashboard-configured default Site URL (which points at
-      // localhost:3000 — the NestJS API's port, not any web app that could
-      // ever handle a confirmation link) instead of wherever this app is
-      // actually running. Matches the same redirectTo pattern already used
-      // for Google OAuth just above in this file.
+      const normalizedEmail = email.trim().toLowerCase();
+      // Confirmation links must land on this app, not on the dashboard Site URL.
+      // See docs: remote Site URL was localhost:3000 before session 16.
       const emailRedirectTo = `${window.location.origin}/auth/callback`;
+
+      const completeSignIn = async (
+        session: Session,
+        authUser: SupabaseUser,
+      ): Promise<RegisterResult> => {
+        authUserRef.current = authUser;
+        setSession(session);
+        const profileRow = await fetchProfileRowWithTimeout(authUser.id);
+        setUser(buildProfile(authUser, profileRow));
+        return { session };
+      };
+
       const { data, error } = await supabase.auth.signUp({
-        email: email.trim().toLowerCase(),
+        email: normalizedEmail,
         password,
         options: {
           data: {
@@ -686,14 +736,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const msg = error.message ?? "";
         const status = (error as { status?: number }).status;
 
-        if (status === 500) {
-          throw new Error(
-            "حدث خطأ داخلي أثناء إنشاء الحساب. يرجى المحاولة مرة أخرى أو التواصل مع الدعم الفني.\n" +
-            "An internal error occurred while creating your account. Please try again or contact support.",
-          );
+        if (status === 429 || msg.includes("Email rate limit exceeded") || msg.includes("over_email_send_rate_limit")) {
+          throw new Error("تم تجاوز الحد المسموح به لإرسال الرسائل. يرجى الانتظار قليلاً ثم المحاولة مجدداً.\nEmail rate limit exceeded. Please wait a moment and try again.");
         }
         if (msg.includes("already registered") || msg.includes("User already registered")) {
-          throw new Error("يوجد حساب مسجل بهذا البريد الإلكتروني بالفعل.\nAn account with this email already exists.");
+          throw new EmailAlreadyRegisteredError(normalizedEmail);
         }
         if (msg.includes("Password should be")) {
           throw new Error("كلمة المرور ضعيفة جداً. يجب أن تكون 6 أحرف على الأقل.\nPassword is too weak. It must be at least 6 characters.");
@@ -701,16 +748,59 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (msg.includes("Invalid email")) {
           throw new Error("عنوان البريد الإلكتروني غير صالح.\nInvalid email address.");
         }
-        if (msg.includes("Email rate limit exceeded") || msg.includes("over_email_send_rate_limit")) {
-          throw new Error("تم تجاوز الحد المسموح به لإرسال الرسائل. يرجى الانتظار قليلاً ثم المحاولة مجدداً.\nEmail rate limit exceeded. Please wait a moment and try again.");
-        }
         if (msg.includes("signup is disabled") || msg.includes("Signups not allowed")) {
           throw new Error("التسجيل مغلق حالياً. يرجى التواصل مع الإدارة.\nSignups are currently disabled. Please contact the administrator.");
         }
+
+        // The confirmation-email hand-off can exceed the auth gateway's 10 s
+        // deadline (observed 504 "context deadline exceeded") even though the
+        // auth.users row was already committed. Never tell the user creation
+        // failed before checking whether the credentials now work — otherwise
+        // they retry and hit "already registered" with no email in their inbox.
+        const transientSendFailure =
+          (typeof status === "number" && status >= 500) ||
+          /timeout|timed out|deadline|fetch failed|network/i.test(msg);
+
+        if (transientSendFailure) {
+          const probe = await supabase.auth.signInWithPassword({
+            email: normalizedEmail,
+            password,
+          });
+          if (!probe.error && probe.data.session && probe.data.user) {
+            return completeSignIn(probe.data.session, probe.data.user);
+          }
+          if (probe.error && /email not confirmed/i.test(probe.error.message)) {
+            return { session: null, pendingConfirmation: true };
+          }
+          throw new Error(
+            "استغرق إنشاء الحساب وقتاً أطول من المتوقع. قد يكون الحساب قد أُنشئ بالفعل — حاول تسجيل الدخول أو إعادة إرسال رسالة التأكيد.\n" +
+            "Your account may have been created, but the confirmation email timed out. Try signing in, or resend the confirmation email.",
+          );
+        }
+
         throw new Error(msg || "تعذر إنشاء الحساب. يرجى المحاولة مرة أخرى.\nUnable to create account. Please try again.");
       }
 
       if (data.user) {
+        // Supabase intentionally returns HTTP 200 for an already-registered
+        // address, with `identities: []` and no email sent. The old code told
+        // the user to check their inbox anyway, so the verification mail never
+        // arrived and sign-in-with-password failed (the account was created
+        // through Google). Detect the real state and explain it.
+        if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          const probe = await supabase.auth.signInWithPassword({
+            email: normalizedEmail,
+            password,
+          });
+          if (!probe.error && probe.data.session && probe.data.user) {
+            return completeSignIn(probe.data.session, probe.data.user);
+          }
+          if (probe.error && /email not confirmed/i.test(probe.error.message)) {
+            return { session: null, pendingConfirmation: true, existingAccount: true };
+          }
+          throw new EmailAlreadyRegisteredError(normalizedEmail);
+        }
+
         authUserRef.current = data.user;
         if (data.session) {
           const profileRow = await fetchProfileRowWithTimeout(data.user.id);
@@ -718,10 +808,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      return { session: data.session };
+      return {
+        session: data.session,
+        pendingConfirmation: data.session === null,
+      };
     },
     [],
   );
+
+  /**
+   * Re-send the signup confirmation email. Supabase rate-limits this endpoint
+   * (25/hour on this project); the message is passed through so the UI can
+   * show an honest wait message instead of pretending it was sent.
+   */
+  const resendConfirmation = useCallback(async (email: string): Promise<void> => {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: email.trim().toLowerCase(),
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (error) throw error;
+  }, []);
 
   const signOut = useCallback(async () => {
     const supabase = getSupabaseClient();
@@ -781,6 +889,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loginWithGoogle,
       signOut,
       refreshProfile,
+      resendConfirmation,
       isAdmin,
       isManager,
       isPharmacist,
@@ -796,6 +905,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loginWithGoogle,
       signOut,
       refreshProfile,
+      resendConfirmation,
       isAdmin,
       isManager,
       isPharmacist,

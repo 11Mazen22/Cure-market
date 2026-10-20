@@ -1,3 +1,5 @@
+import { getMerchantConfig } from "../config/merchantConfig";
+
 function readStringEnv(key: string): string {
   // Cast to a plain index type so TypeScript allows dynamic bracket access.
   const value = (import.meta.env as Record<string, string | undefined>)[key];
@@ -27,15 +29,15 @@ const defaultSearchApi =
   typeof window !== "undefined" ? window.location.origin : "";
 
 // ─── White-label store identity ─────────────────────────────────────────────
-// Neutral defaults so a fresh deployment never inherits another merchant's
-// identity. Every value is overridable per deployment via VITE_STORE_*.
-const storeName = readStringEnv("VITE_STORE_NAME") || "Cure Market";
-const storeNameAr = readStringEnv("VITE_STORE_NAME_AR") || "كيور ماركت";
-const storeTagline =
-  readStringEnv("VITE_STORE_TAGLINE") || "Trusted healthcare, wellness & daily essentials delivered";
-const storeTaglineAr =
-  readStringEnv("VITE_STORE_TAGLINE_AR") || "رعاية صحية ومنتجات يومية موثوقة لباب بيتك";
-const storeCurrency = readStringEnv("VITE_STORE_CURRENCY") || "EGP";
+// The canonical merchant profile is resolved by merchantConfig (VITE_MERCHANT_*
+// with the shared neutral defaults). VITE_STORE_* remains as a legacy override
+// for deployments that predate the resolver, so both paths render one identity.
+const merchantConfig = getMerchantConfig();
+const storeName = readStringEnv("VITE_STORE_NAME") || merchantConfig.nameEn;
+const storeNameAr = readStringEnv("VITE_STORE_NAME_AR") || merchantConfig.nameAr;
+const storeTagline = readStringEnv("VITE_STORE_TAGLINE") || merchantConfig.taglineEn;
+const storeTaglineAr = readStringEnv("VITE_STORE_TAGLINE_AR") || merchantConfig.taglineAr;
+const storeCurrency = readStringEnv("VITE_STORE_CURRENCY") || merchantConfig.currency.code;
 const storeDefaultLocale = readStringEnv("VITE_STORE_DEFAULT_LOCALE") || "ar";
 
 export const publicEnv = {
@@ -55,9 +57,9 @@ export const publicEnv = {
   storeNameAr,
   storeTagline,
   storeTaglineAr,
-  storeLogoUrl: readStringEnv("VITE_STORE_LOGO_URL"),
-  storeSupportEmail: readStringEnv("VITE_STORE_SUPPORT_EMAIL"),
-  storeSupportPhone: readStringEnv("VITE_STORE_SUPPORT_PHONE"),
+  storeLogoUrl: readStringEnv("VITE_STORE_LOGO_URL") || merchantConfig.logoUrl || "",
+  storeSupportEmail: readStringEnv("VITE_STORE_SUPPORT_EMAIL") || merchantConfig.contact.supportEmail,
+  storeSupportPhone: readStringEnv("VITE_STORE_SUPPORT_PHONE") || merchantConfig.contact.supportPhone,
   storeCurrency,
   storeDefaultLocale,
 } as const;

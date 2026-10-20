@@ -41,8 +41,14 @@ full battery green; deployed `track-order` found to be an older revision, no dat
 `Deno.serve`; `cancel-order` v10, `process-return` v11, `track-order` v16 serving with
 handler-level proof + lint guard; `track-order` contract drift resolved (401/404/400, guest
 status-only, owner full); UJ-08 PASS; 11/4/2 journey aggregate; canaries deleted; no database
-changes; **no gate upgrade** — `B-02` staging and `R-10` housekeeping remain)
-**Decision:** **ALL GATES DENIED - overall status `NOT READY - BLOCKERS REMAIN`** (re-affirmed session 15: `B-07` resolved via explicit `Deno.serve` registration + lint guard; `track-order` drift resolved; UJ-08 PASS, 11/4/2 journey aggregate; **no gate upgrade** — `B-02` staging and `R-10` operator housekeeping remain)
+changes; **no gate upgrade** — `B-02` staging and `R-10` housekeeping remain) · re-affirmed
+session 16 2026-10-20 (`ai-gateway` deployed + `FANAR_API_KEY` configured; two live HTTP 200
+chat turns with real Fanar output + catalog tool call; auth redirect allow-list pushed and
+callback behavior verified; client auth errors handled honestly; operator confirmed
+sign-in/sign-up; synthetic residue cleaned to zero; web typecheck/lint/build, native typecheck,
+and API build pass; new `B-08` PostgREST schema-cache availability risk recorded; **no gate
+upgrade** — `B-02` staging, `UJ-18`, `R-10`/`SEC-019`, and `AR-03` remain)
+**Decision:** **ALL GATES DENIED - overall status `NOT READY - BLOCKERS REMAIN`** (re-affirmed session 16: AI and auth configuration fixed and verified; 11/4/2 journey aggregate unchanged; **no gate upgrade** — `B-02` staging, `UJ-18`, `R-10`/`SEC-019`, and `AR-03` remain; `B-08` tracked)
 **Rule:** a gate may be granted only when every prerequisite row below shows Verified evidence
 referenced in this docs set. No gate is granted on the basis of prior self-reported claims alone
 (see `FINAL_INDEPENDENT_AUDIT.md` §3 for claims that proved inaccurate).

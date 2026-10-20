@@ -19,6 +19,26 @@ import { useAuth } from "../../hooks/useAuth";
  * effect even needs to look. We just wait for AuthContext's `user`/`loading`
  * to settle and then route.
  */
+/**
+ * Supabase reports link failures in the query string (PKCE) or in the hash
+ * fragment (implicit flow: #error=access_denied&error_code=otp_expired...).
+ * The old page only read the query string, so expired confirmation links fell
+ * through to the generic 12-second timeout message.
+ */
+function readAuthLinkError(search: URLSearchParams): string | null {
+  const fromQuery = search.get("error_description") ?? search.get("error");
+  if (fromQuery) return decodeURIComponent(fromQuery.replace(/\+/g, " "));
+
+  const hash = window.location.hash.startsWith("#")
+    ? window.location.hash.slice(1)
+    : window.location.hash;
+  if (!hash) return null;
+
+  const hashParams = new URLSearchParams(hash);
+  const fromHash = hashParams.get("error_description") ?? hashParams.get("error");
+  return fromHash ? decodeURIComponent(fromHash.replace(/\+/g, " ")) : null;
+}
+
 export default function AuthCallback() {
   const { user, loading, signOut } = useAuth();
   const { lang } = useLanguage();
@@ -28,7 +48,7 @@ export default function AuthCallback() {
   const [timedOut, setTimedOut] = useState(false);
   const settledRef = useRef(false);
 
-  const errorDescription = searchParams.get("error_description");
+  const errorDescription = readAuthLinkError(searchParams);
 
   useEffect(() => {
     // Provider (or Supabase) sent us back with an error — e.g. the user

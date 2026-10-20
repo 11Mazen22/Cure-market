@@ -17,6 +17,7 @@ import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../../hooks/useAuth";
+import { EmailAlreadyRegisteredError } from "../../contexts/AuthContext";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { cn } from "../components/UI";
 import {
@@ -74,6 +75,22 @@ export default function RegisterForm({ from = "" }: RegisterFormProps) {
         return;
       }
 
+      if (result.existingAccount) {
+        // The address was already registered but never confirmed. Supabase
+        // sends no new message for an existing signup, so route the user to
+        // the sign-in screen where "Resend confirmation" is available.
+        const message = isArabic
+          ? "هذا البريد مسجل بالفعل ولم يتم تأكيده بعد. استخدم زر إعادة إرسال رسالة التأكيد بالأسفل."
+          : "This email is already registered but not confirmed yet. Use “Resend confirmation” below.";
+        form.setError("root", { message });
+        toast.error(message);
+        navigate(
+          `/login?tab=login&registered=1&email=${encodeURIComponent(values.email.trim())}`,
+          { replace: true, state: from ? { from } : undefined },
+        );
+        return;
+      }
+
       toast.success(
         isArabic
           ? "تم إنشاء الحساب. راجع بريدك الإلكتروني ثم سجل الدخول."
@@ -84,6 +101,15 @@ export default function RegisterForm({ from = "" }: RegisterFormProps) {
         { replace: true, state: from ? { from } : undefined },
       );
     } catch (error) {
+      if (error instanceof EmailAlreadyRegisteredError) {
+        const message = isArabic
+          ? "يوجد حساب بهذا البريد الإلكتروني بالفعل. سجّل الدخول، أو استخدم «نسيت كلمة المرور» إذا أنشأت الحساب عبر Google."
+          : "An account with this email already exists. Sign in, or use “Forgot password” if you created it with Google.";
+        form.setError("root", { message });
+        toast.error(message);
+        return;
+      }
+
       const message = error instanceof Error
         ? error.message
         : isArabic ? "تعذر إنشاء الحساب الآن." : "Unable to create your account right now.";

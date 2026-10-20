@@ -1,0 +1,62 @@
+{
+  "generatedAt": "2026-10-20T02:55:30Z",
+  "projectRef": "gntpxffonjvnvadjclpl",
+  "scope": "Session-16 synthetic fixtures only; no pre-existing business data was deleted.",
+  "deletedCounts": {
+    "auth.users": 7,
+    "profiles": 7,
+    "prescriptions": 6,
+    "prescription_review_history": 6,
+    "orders": 1,
+    "inventory_reservations": 1,
+    "stock_movements": 2,
+    "inventory_state": 1,
+    "products": 1,
+    "coupons": 1,
+    "notifications": 0,
+    "notification_outbox": 0,
+    "inbox_notifications": 0,
+    "admin_audit_log": 0,
+    "coupon_redemptions": 0,
+    "order_items": 0,
+    "order_status_history": 0,
+    "order_notes": 0,
+    "order_prescriptions": 0,
+    "return_requests": 0,
+    "delivery_assignments": 0
+  },
+  "storageCleanup": {
+    "bucket": "prescriptions",
+    "objects": 4,
+    "note": "The Storage API reported NoSuchKey for the four synthetic objects after the prescription rows were removed; their orphaned storage.objects metadata rows were then deleted with storage.allow_delete_query enabled. No bytes remain."
+  },
+  "verificationZeros": {
+    "authUsersMatchingS16OrResendProbe": 0,
+    "profilesMatchingS16OrResendProbe": 0,
+    "productsMatchingS16QA": 0,
+    "couponsMatchingS16QA": 0,
+    "ordersForSyntheticUsers": 0,
+    "inventoryReservationsForSyntheticUsersOrProduct": 0,
+    "prescriptionsForSyntheticUsers": 0,
+    "prescriptionReviewHistoryForSyntheticPrescriptions": 0,
+    "storageObjectsForSyntheticUsers": 0,
+    "stockMovementsForSyntheticProduct": 0,
+    "inventoryStateForSyntheticProduct": 0,
+    "notificationsForSyntheticUsers": 0,
+    "notificationOutboxForSyntheticUsers": 0
+  },
+  "syntheticIdentifiers": {
+    "users": [
+      "s16-cust-3f147bdf@qa.invalid",
+      "s16-cust2-3f147bdf@qa.invalid",
+      "s16-pharm-3f147bdf@qa.invalid",
+      "s16-adm-3f147bdf@qa.invalid",
+      "s16-drv-3f147bdf@qa.invalid",
+      "s16-signup-probe@qa.invalid",
+      "delivered@resend.dev"
+    ],
+    "productCode": "S16QA-3f147bdf",
+    "orderId": "f0f3fd4c-b469-4aa0-80de-b6cac64fee81",
+    "reservationId": "d42cf306-f578-4daf-a59a-081b1ebaf6e2"
+  }
+}

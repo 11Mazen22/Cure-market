@@ -92,6 +92,30 @@ changed (or whose evidence changed) are listed; everything else in section 2a st
 UJ-18 remains BLOCKED by design; UJ-19 remains RESOLVED. **Not 17/17** - staging is still the
 gating item.
 
+## 2c. Session-16 production execution results (2026-10-20)
+
+Session 16 fixed the reported auth/AI failures and re-verified selected journeys at the same
+production-safe tiers. It did **not** execute the full 17-journey harness; the aggregate is
+unchanged.
+
+| ID | Session-16 result | Status |
+| :--- | :--- | :--- |
+| `UJ-04` | Auth redirect allow-list fixed and pushed (`site_url` + localhost/production callbacks); duplicate-signup anti-enumeration and error states handled in the client; operator confirmed sign-in/sign-up work. No automated browser E2E (browser disconnected). | **PASS (operator-confirmed; auth layer)** |
+| `UJ-06` | DB checkout produced reservation `d42cf306...` / order `f0f3fd4c...`; `create-order` HTTP replay returned 200 with `idempotent_replay:true`. A fresh reservation was not created, so the non-replay HTTP happy path remains unexecuted. | **PARTIAL** |
+| `UJ-10` | Evidence rule re-verified: approval without a storage object fails SQLSTATE `23503` (`prescription_evidence_required`). | **PASS** (unchanged) |
+| `UJ-12` | Unchanged from session 14 (customer loyalty 200). | **PASS (API)** |
+| `UJ-14` | Admin dashboard allow / customer deny re-verified. | **PASS (authz)** |
+| `UJ-16` | Customer broadcast deny re-verified with a warm cache; HTTP fan-out remains staging-only. | **PARTIAL** |
+| `UJ-17` | White-label strict surfaces 40/40 PASS; edge-handler guard 14/14; lint/typecheck PASS. | **PASS (gate)** |
+
+The AI assistant is a platform capability rather than a numbered journey: `ai-gateway` is now
+deployed and configured, and two live storefront turns returned HTTP 200 through Fanar with a
+successful `search_catalog` tool call. See
+`docs/evidence/session-16/AI_GATEWAY_LIVE_SMOKE.json`.
+
+**Session-16 aggregate (UJ-01..17):** **11 PASS** - **4 PARTIAL** - **2 NOT TESTED** (unchanged).
+UJ-18 BLOCKED by design; UJ-19 RESOLVED. No journey was upgraded on self-reported evidence alone.
+
 ## 2. Aggregate view
 
 | Dimension | Formal staging harness | Session-14 production verification |

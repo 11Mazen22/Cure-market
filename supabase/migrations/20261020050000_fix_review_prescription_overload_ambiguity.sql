@@ -1,0 +1,22 @@
+-- Session 16: make `review_prescription` resolvable by PostgREST.
+--
+-- Defect (production, confirmed live): `public.review_prescription` existed with two
+-- overloads whose leading parameter names are identical:
+--     review_prescription(uuid, text, text, text)
+--     review_prescription(uuid, text, text, text, text, text, text, text)
+-- A client that calls the RPC with named JSON arguments that both overloads accept
+-- (for example {p_prescription_id, p_decision, p_admin_notes, p_rejection_reason} -
+-- exactly what apps/shopper-native/src/features/pharmacist/api/prescriptions.ts sends)
+-- gets PostgREST error PGRST203 "ambiguous function call": the pharmacist review action
+-- fails before it reaches the database.
+--
+-- Fix: drop the 4-argument overload only. The 8-argument overload is a strict superset -
+-- the extra p_name/p_dose/p_doctor/p_rx_number parameters default to NULL and are
+-- coalesced away, so every existing call site keeps identical behaviour, and the
+-- pharmacist role check, review-status transition and audit trail are unchanged.
+-- No access control is weakened: EXECUTE stays with postgres/authenticated/service_role
+-- only, and the role gate inside the function body is untouched.
+--
+-- Rollback: docs/evidence/session-16/ROLLBACK_review_prescription_overload.sql
+
+drop function if exists public.review_prescription(uuid, text, text, text);

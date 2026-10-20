@@ -132,6 +132,22 @@ the formal suite still requires staging (`B-02`). Release status unchanged:
 **`NOT READY — BLOCKERS REMAIN`**. Evidence: `SESSION_15_EXECUTION_REPORT.md` +
 `SESSION_15_BLOCKERS_AND_REQUIRED_ACTIONS.md`.
 
+**Session 16 (2026-10-20) headline:** the reported website failures were fixed — the
+**`ai-gateway` was deployed** and the **Fanar provider key configured**, so health reports
+`configured:true` and two live storefront chat turns returned HTTP 200 with real model output
+and a successful catalog tool call. The **auth redirect allow-list** was corrected and pushed
+(production + localhost callbacks verified with `303`/`otp_expired`), and the web client now
+handles duplicate signups, timeouts, unconfirmed email, resend-confirmation, forgot-password
+delivery failure, and callback hash errors honestly; the operator confirmed sign-in/sign-up
+work. Session-16 synthetic users/orders/prescriptions/storage/product/coupon were all removed
+with zero-residue verification. Web typecheck/lint/build, native typecheck, and the API build
+pass; the root setup docs and `.env.example` files were rewritten. **No gate upgrade:**
+`B-02` staging is still absent, `UJ-18` stays gate-closed, `R-10`/`SEC-019` remain operator
+actions, `AR-03` is not enabled, and a new availability risk **`B-08`** (PostgREST schema-cache
+cold start) is recorded. No push/deploy occurred. Release status unchanged:
+**`NOT READY — BLOCKERS REMAIN`**. Evidence: `SESSION_16_EXECUTION_REPORT.md`,
+`SESSION_16_BLOCKERS_AND_REQUIRED_ACTIONS.md`, `docs/evidence/session-16/`.
+
 ---
 
 ## 1. Executive summary
