@@ -1,0 +1,21 @@
+{
+  "checkedAt": "2026-10-20T17:45:00Z",
+  "subject": "apps/api database connectivity",
+  "currentState": "apps/api has no DATABASE_URL / DIRECT_URL and no database credential exists in this workspace",
+  "networkReachability": {
+    "aws-0-eu-west-1.pooler.supabase.com:6543": "reachable (TCP ok)",
+    "aws-0-eu-west-1.pooler.supabase.com:5432": "reachable (TCP ok)",
+    "db.gntpxffonjvnvadjclpl.supabase.co:5432": "not reachable (IPv6-only direct host, expected from this network)",
+    "conclusion": "the network path is fine - the missing piece is a role/password, not connectivity"
+  },
+  "credentialSearch": {
+    "workspaceSecretsVault": "C:\\Users\\mazen\\AppData\\Local\\WhiteTemplate-Secrets\\s16-prod-test-creds.json contains only synthetic app-user fixtures (customer/driver/pharmacist/admin passwords) and fixture ids - no database password",
+    "envFiles": "apps/api/.env does not exist; apps/api/.env.example still carries placeholders only",
+    "windowsCredentialStore": "holds a Supabase CLI entry, but the stored blob is not a valid management PAT (Management API answered 401), so organization/plan introspection is unavailable",
+    "noExistingDatabaseCredentialFound": true
+  },
+  "whyNoRoleWasCreated": "apps/api is an optional admin/ops service (the storefront, native app and Edge Functions all talk to Supabase directly through PostgREST/Auth with per-user JWTs). Its Prisma queries run against RLS-protected tables (profiles, orders, driver locations, notification outbox). A role that can actually serve those admin queries needs BYPASSRLS-equivalent rights on tables that also hold private prescription data; granting that from an operator session - with a password that then lives on a developer workstation - is a security expansion, not a configuration fix, and the mission keeps credential creation out of scope without owner authorization.",
+  "buildStatus": "apps/api builds cleanly (nest build, webpack, exit 0)",
+  "recommendedNextStep": "owner decides one of: (a) authorize a dedicated api_runtime role with an explicit grant list and an owner-approved privilege level, created through the same execute_sql path used for the branch rebrand, with the password stored only in a gitignored apps/api/.env; or (b) keep apps/api as an optional service and move it out of the release gate, since no shipped surface depends on it.",
+  "reversibility": "no change was made to the database or to any credential store during this check"
+}

@@ -1,0 +1,179 @@
+{
+  "info": {
+    "overlay": "false",
+    "assistantButton": {
+      "label": "AI assistant",
+      "rect": {
+        "x": 322,
+        "y": 706.40625,
+        "width": 52,
+        "height": 48,
+        "top": 706.40625,
+        "right": 374,
+        "bottom": 754.40625,
+        "left": 322
+      },
+      "display": "flex",
+      "visibility": "visible",
+      "opacity": "1"
+    },
+    "buttons": [
+      {
+        "label": "Switch to Arabic",
+        "text": "AR",
+        "rect": {
+          "x": 253.21875,
+          "y": 27.75,
+          "width": 64.78125,
+          "height": 32,
+          "top": 27.75,
+          "right": 318,
+          "bottom": 59.75,
+          "left": 253.21875
+        }
+      },
+      {
+        "label": "Login",
+        "text": "",
+        "rect": {
+          "x": 326,
+          "y": 27.75,
+          "width": 32,
+          "height": 32,
+          "top": 27.75,
+          "right": 358,
+          "bottom": 59.75,
+          "left": 326
+        }
+      },
+      {
+        "label": "Search",
+        "text": "",
+        "rect": {
+          "x": 314,
+          "y": 94.3125,
+          "width": 36,
+          "height": 36,
+          "top": 94.3125,
+          "right": 350,
+          "bottom": 130.3125,
+          "left": 314
+        }
+      },
+      {
+        "label": null,
+        "text": "All",
+        "rect": {
+          "x": 32,
+          "y": 1322.234375,
+          "width": 17.765625,
+          "height": 29.90625,
+          "top": 1322.234375,
+          "right": 49.765625,
+          "bottom": 1352.140625,
+          "left": 32
+        }
+      },
+      {
+        "label": null,
+        "text": "Medications",
+        "rect": {
+          "x": 73.765625,
+          "y": 1322.234375,
+          "width": 84.21875,
+          "height": 29.90625,
+          "top": 1322.234375,
+          "right": 157.984375,
+          "bottom": 1352.140625,
+          "left": 73.765625
+        }
+      },
+      {
+        "label": null,
+        "text": "Personal Care",
+        "rect": {
+          "x": 181.984375,
+          "y": 1322.234375,
+          "width": 97.6875,
+          "height": 29.90625,
+          "top": 1322.234375,
+          "right": 279.671875,
+          "bottom": 1352.140625,
+          "left": 181.984375
+        }
+      },
+      {
+        "label": null,
+        "text": "Baby & Mother Care",
+        "rect": {
+          "x": 303.671875,
+          "y": 1322.234375,
+          "width": 140.5625,
+          "height": 29.90625,
+          "top": 1322.234375,
+          "right": 444.234375,
+          "bottom": 1352.140625,
+          "left": 303.671875
+        }
+      },
+      {
+        "label": null,
+        "text": "Oral Care",
+        "rect": {
+          "x": 468.234375,
+          "y": 1322.234375,
+          "width": 68.453125,
+          "height": 29.90625,
+          "top": 1322.234375,
+          "right": 536.6875,
+          "bottom": 1352.140625,
+          "left": 468.234375
+        }
+      },
+      {
+        "label": null,
+        "text": "Vitamins & Supplements",
+        "rect": {
+          "x": 560.6875,
+          "y": 1322.234375,
+          "width": 166.859375,
+          "height": 29.90625,
+          "top": 1322.234375,
+          "right": 727.546875,
+          "bottom": 1352.140625,
+          "left": 560.6875
+        }
+      },
+      {
+        "label": null,
+        "text": "General Healthcare",
+        "rect": {
+          "x": 751.546875,
+          "y": 1322.234375,
+          "width": 136.90625,
+          "height": 29.90625,
+          "top": 1322.234375,
+          "right": 888.453125,
+          "bottom": 1352.140625,
+          "left": 751.546875
+        }
+      },
+      {
+        "label": "AI assistant",
+        "text": "AI assistant",
+        "rect": {
+          "x": 322,
+          "y": 706.40625,
+          "width": 52,
+          "height": 48,
+          "top": 706.40625,
+          "right": 374,
+          "bottom": 754.40625,
+          "left": 322
+        }
+      }
+    ],
+    "bodyText": "Skip to content Cure Market - Gardenia City Shop B1, City Walk Mall, Gardenia City Compound AR Fast delivery Direct support CURE MARKET 24 OFFERS FOR EVERY CONDITION, A CURE — CURE MARKET Can’t find your medicine? We’ve got your cure. Shop B1, City Walk Mall, Gardenia City Compound All Products See Offers 8,286+ products Fast delivery Secure checkout Always open Trusted by thousands Best prices 8,286+ products Fast delivery Secure checkout Always open Trusted by thousands Best prices 8,286+ products Fast delivery Secure checkout Always open Trusted by thousands Best prices 8,286+ products Fast delivery Secure checkout Always open Trusted by thousands Best prices Fast delivery DELIVERY By area DELIVERY FEE Service available 24/7 SERVICE HOURS QUICK ACCESS Start from any point All Products F"
+  },
+  "errors": []
+}

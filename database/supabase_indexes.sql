@@ -1,4 +1,4 @@
--- SUPABASE-COMPATIBLE PERFORMANCE INDEXES FOR CARE MARKET
+-- SUPABASE-COMPATIBLE PERFORMANCE INDEXES FOR CURE MARKET
 -- 
 -- Run these SQL commands in your Supabase SQL editor (one at a time if needed)
 -- These indexes are critical for the optimized product catalog performance

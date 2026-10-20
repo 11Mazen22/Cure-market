@@ -536,7 +536,7 @@ export default function About() {
                   </div>
                   <div className="flex flex-col items-center justify-center gap-2 rounded-[1.1rem] border border-slate-200 bg-slate-50/60 p-3">
                     <img
-                      src={images.heroLogo}
+                      src={images.logoMark}
                       alt={brandName}
                       className="h-10 w-10 object-contain"
                       loading="lazy"

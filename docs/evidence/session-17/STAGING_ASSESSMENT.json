@@ -1,0 +1,30 @@
+{
+  "checkedAt": "2026-10-20T17:40:00Z",
+  "subject": "B-02 staging environment - re-verified options",
+  "goal": "an isolated environment for journey execution, without creating a billable resource",
+  "options": [
+    {
+      "option": "local Supabase stack via Docker",
+      "status": "UNAVAILABLE",
+      "evidence": "no container runtime on this host (CLI dump path already fails with DockerRunError); docker/psql/pg_dump are not installed"
+    },
+    {
+      "option": "second Supabase project in the customer organization",
+      "status": "NOT AVAILABLE",
+      "evidence": "supabase projects list shows exactly one project in organization euolwlpvkrauyfqprqnl (gntpxffonjvnvadjclpl, production). The only other project (qvfywwpoktmbjsunqizr, 'supabase-red-garden') belongs to a different, Vercel-managed organization, and the second MCP project (jdkfqdzgphzqbbzmerzr) is the unrelated Noata learning platform - its tables are courses/lessons/skills/ai_conversations. Neither is a Cure Market staging environment."
+    },
+    {
+      "option": "Supabase development branch (preview)",
+      "status": "NOT AUTHORIZED - POSSIBLY BILLABLE",
+      "evidence": "list_branches returns only the default 'main' branch record (project_ref = production, persistent = false, preview_project_status = ACTIVE_HEALTHY); there is no separate preview project. The create_branch tool documentation states a branch 'can incur hourly compute and other usage charges'. The organization plan cannot be read with the available tooling (no list_projects / organization-plan tool, and the management API token in the Windows credential store is not a valid management PAT), so the cost cannot be confirmed without creating the resource."
+    },
+    {
+      "option": "production project used as the test environment with synthetic fixtures only",
+      "status": "ACTIVE MITIGATION (owner-authorized earlier in this mission)",
+      "evidence": "every session-17 production touch used synthetic fixtures and was verified to zero residue: fresh checkout (product + user + reservation + order + notifications) deleted, 12/12 tables at 0 rows. Browser E2E ran against production with synthetic read-only traffic.",
+      "limitation": "this is not isolation: a bug that writes to production can still touch real business rows. This is exactly what B-02 is about, so it is a mitigation, not a closure."
+    }
+  ],
+  "conclusion": "B-02 stays BLOCKED. Closing it requires either (a) owner authorization for a possibly billable preview branch / second project, or (b) a host with a container runtime or native Postgres client tools, or (c) a written owner decision that production with synthetic fixtures is an accepted substitute for the pre-release gate.",
+  "noCostWasIncurred": true
+}

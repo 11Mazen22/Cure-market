@@ -1,4 +1,4 @@
--- PERFORMANCE OPTIMIZATION INDEXES FOR CARE MARKET
+-- PERFORMANCE OPTIMIZATION INDEXES FOR CURE MARKET
 -- 
 -- Run these SQL commands in your Supabase SQL editor to achieve sub-3 second load times
 -- These indexes are critical for the optimized product catalog performance

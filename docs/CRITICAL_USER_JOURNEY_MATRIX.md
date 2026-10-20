@@ -116,12 +116,37 @@ successful `search_catalog` tool call. See
 **Session-16 aggregate (UJ-01..17):** **11 PASS** - **4 PARTIAL** - **2 NOT TESTED** (unchanged).
 UJ-18 BLOCKED by design; UJ-19 RESOLVED. No journey was upgraded on self-reported evidence alone.
 
+## 2d. Session-17 production execution results (2026-10-20)
+
+Session 17 closed `B-08` with a fresh end-to-end checkout and executed the first real browser E2E
+(desktop `1440x900` **and** mobile `390x844`). Production remained the authorized test environment
+with synthetic fixtures only, and every fixture was verified to zero residue afterwards.
+
+| ID | Session-17 result | Status |
+| :--- | :--- | :--- |
+| `UJ-01` | Browser E2E rendered home and products with live catalog data (cards present) in both viewports; title `Cure Market`; 0 legacy brand strings in the DOM; 0 console errors, 0 failed requests | **PASS** (API + **UI layer** now exercised) |
+| `UJ-06` | Fresh synthetic checkout through the deployed `create-order` Edge Function: `reserve_inventory` with the real signature → HTTP **200** → order created with **server-computed** pricing (subtotal 1 + delivery fee 18.75 = **19.75**) → **0 conflicts** → no `PGRST202` → cleanup to 0 rows in 12/12 tables | **PASS** (HTTP layer - upgraded from PARTIAL) |
+| `UJ-16` | The real checkout path created the in-app notification fan-out (1 customer + 6 staff rows) and the outbox rows; all deleted again in the cleanup pass. Push delivery is still not deployed (`notification-worker` local-only, drift `SEC-016`) | **PARTIAL** (unchanged tier, new in-app evidence) |
+| `UJ-08` | Unchanged; `track-order` v17 deployed and previously verified 14/14; the tracking UI was not re-exercised this session | **PARTIAL** (unchanged) |
+| `UJ-09` / `UJ-15` | Unchanged - DB/contract layer verified earlier; HTTP fixtures still need staging | **PARTIAL** (unchanged) |
+| `UJ-05` / `UJ-07` | Not exercised: the cart UI and the payment step were deliberately not driven (no payment path may be touched in this phase) | **NOT TESTED** (unchanged) |
+| `UJ-10` | Storage access control re-verified (private bucket, owner-scoped customer policies, staff read-all). The daily integrity audit surfaced **3 lost prescription images** and **3 orphan objects**; no row or object was deleted or modified | **PASS** (unchanged) + new finding |
+
+AI assistant (platform capability, not a numbered journey): the launcher is now present on **mobile**
+as well as desktop, and both viewports returned HTTP 200 with `Fanar-S-1-7B` and a successful
+`search_catalog` tool call, answering `The store name is "Cure Market".`
+
+**Session-17 aggregate (UJ-01..17):** **12 PASS** - **3 PARTIAL** (UJ-09, UJ-15, UJ-16) -
+**2 NOT TESTED** (UJ-05, UJ-07). UJ-18 BLOCKED by design; UJ-19 RESOLVED. The formal staging
+harness remains 0/17 - production-with-synthetic-fixtures is a mitigation, not a closure of `B-02`.
+Evidence: `docs/evidence/session-17/`.
+
 ## 2. Aggregate view
 
 | Dimension | Formal staging harness | Session-14 production verification |
 | :--- | :--- | :--- |
-| Journeys PASS | **0** (the harness itself is verified but not executed against production) | **11** at the stated layer (API/auth/authz/gate + controlled UJ-10/UJ-11 + UJ-08 tracking) — see §2a–§2b |
-| Journeys PARTIAL | **0** | **4** (UJ-06/09/15/16 DB or contract layer; HTTP happy path staged) |
+| Journeys PASS | **0** (the harness itself is verified but not executed against production) | **12** at the stated layer (API/auth/authz/gate + controlled UJ-10/UJ-11 + UJ-08 tracking + UJ-06 HTTP checkout + UJ-01 UI rendering) — see §2a–§2d |
+| Journeys PARTIAL | **0** | **3** (UJ-09/15/16 DB or contract layer; HTTP fixtures staged) |
 | Journeys NOT TESTED | 17 | **2** UI-only (UJ-05, UJ-07) |
 | Journeys BLOCKED | 0 | **1** by design (UJ-18) |
 | Journeys RESOLVED | — | UJ-19 (backup/restore, re-verified) |

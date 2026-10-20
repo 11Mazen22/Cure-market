@@ -1,0 +1,47 @@
+{
+  "checkedAt": "2026-10-20T18:20:00Z",
+  "purpose": "identify the live-site publish path (read-only reconnaissance, nothing was uploaded)",
+  "liveSite": {
+    "url": "https://unitedpharmacy.net",
+    "httpStatus": 200,
+    "server": "hcdn",
+    "hosting": "Hostinger shared hosting (hPanel), NOT Vercel - the Vercel account holds an unrelated project only",
+    "servedEntryChunk": "/assets/index-EF4HLdoq.js",
+    "servedIndexHtmlBytes": 5277,
+    "note": "the live bundle predates the session-17 client fixes (mobile AI assistant, brand artwork) and the newest local build"
+  },
+  "ftpTarget": {
+    "host": "46.202.172.139",
+    "port": 21,
+    "protocol": "FTP",
+    "account": "u915226216",
+    "credentialHandling": "decoded in memory from the operator's local FileZilla profile only; never printed, never written to the repository, never passed as a command-line argument",
+    "loginVerified": true,
+    "readOperationsOnly": "LIST of directories; no upload, no delete, no write"
+  },
+  "remoteTree": {
+    "/": ["domains/", ".filebrowser/", ".logs/", ".npm/", ".profile", ".api_token (not read)"],
+    "/domains": ["shop.unitedpharmacy.net/", "unitedpharmacy.io/", "unitedpharmacy.net/"],
+    "/domains/unitedpharmacy.net/public_html": [
+      "index.html",
+      "assets/",
+      ".htaccess",
+      "_redirects",
+      "site.webmanifest",
+      "favicon.ico",
+      "favicon-16x16.png",
+      "favicon-32x32.png",
+      "apple-touch-icon.png",
+      "android-chrome-192x192.png",
+      "android-chrome-512x512.png",
+      ".well-known/"
+    ],
+    "/domains/shop.unitedpharmacy.net/public_html": "empty",
+    "/domains/unitedpharmacy.io/public_html": "empty"
+  },
+  "publishTarget": "/domains/unitedpharmacy.net/public_html/",
+  "artifactParity": "apps/shopper-web/dist reproduces the remote layout exactly (index.html, assets/, .htaccess, _redirects, site.webmanifest, icon set, .well-known/), so publishing is a recursive upload of the build output",
+  "newBuildEntryChunk": "/assets/index-DFKV5iF3.js",
+  "runbook": "docs/HOSTINGER_RELEASE_RUNBOOK.md",
+  "executionStatus": "PREPARED - NOT EXECUTED (the release gate is DENIED on B-02; publishing requires explicit authorization)"
+}

@@ -1,0 +1,36 @@
+{
+  "checkedAt": "2026-10-20T17:45:00Z",
+  "project": "gntpxffonjvnvadjclpl",
+  "source": "supabase list_edge_functions (management API)",
+  "note": "the session-15 revision list (cancel-order v10, process-return v11, track-order v16) was already stale at session start; the deployed revisions are listed below as observed now",
+  "functions": [
+    { "slug": "create-order", "version": 23, "status": "ACTIVE", "verify_jwt": true, "updated_at": "2026-10-05T17:07:37.300Z" },
+    { "slug": "resolve-permissions", "version": 18, "status": "ACTIVE", "verify_jwt": true, "updated_at": "2026-04-30T14:18:47.826Z" },
+    { "slug": "admin-privileged-actions", "version": 11, "status": "ACTIVE", "verify_jwt": true, "updated_at": "2026-07-15T14:01:03.620Z" },
+    { "slug": "driver-location", "version": 14, "status": "ACTIVE", "verify_jwt": true, "updated_at": "2026-10-04T09:35:52.543Z" },
+    { "slug": "track-order", "version": 17, "status": "ACTIVE", "verify_jwt": false, "updated_at": "2026-10-19T22:45:42.023Z" },
+    { "slug": "sms-campaign-worker", "version": 10, "status": "ACTIVE", "verify_jwt": true, "updated_at": "2026-07-27T06:00:53.372Z" },
+    { "slug": "validate-coupon", "version": 9, "status": "ACTIVE", "verify_jwt": true, "updated_at": "2026-07-27T05:06:18.585Z" },
+    { "slug": "search-intelligence", "version": 8, "status": "ACTIVE", "verify_jwt": true, "updated_at": "2026-08-26T21:42:52.793Z" },
+    { "slug": "generate-embeddings", "version": 15, "status": "ACTIVE", "verify_jwt": false, "updated_at": "2026-09-20T02:20:57.153Z" },
+    { "slug": "cancel-order", "version": 11, "status": "ACTIVE", "verify_jwt": true, "updated_at": "2026-10-19T22:44:04.868Z" },
+    { "slug": "process-return", "version": 12, "status": "ACTIVE", "verify_jwt": true, "updated_at": "2026-10-19T22:51:51.955Z" },
+    { "slug": "capture-railway-openwebui-backup", "version": 6, "status": "ACTIVE", "verify_jwt": true, "updated_at": "2026-10-06T19:19:36.050Z" },
+    { "slug": "ai-gateway", "version": 2, "status": "ACTIVE", "verify_jwt": true, "updated_at": "2026-10-20T01:57:01.372Z" }
+  ],
+  "jwtFalseEndpoints": {
+    "track-order": "public order tracking by id/code; the handler enforces its own ownership contract (guest gets status only, owner gets full details) - pinned in supabase/config.toml",
+    "generate-embeddings": "gated by the dedicated CRON_SECRET header, not by a user JWT"
+  },
+  "notDeployed": [
+    "email-webhook",
+    "notification-worker",
+    "delete-own-account",
+    "main",
+    "search-intelligence is deployed; the remaining local-only functions are email-webhook, notification-worker, delete-own-account and main"
+  ],
+  "liveHealth": {
+    "ai-gateway": "HTTP 200 from the browser on desktop and mobile; model Fanar-S-1-7B; search_catalog tool ok",
+    "create-order": "HTTP 200 on a fresh synthetic checkout; order created; conflicts 0; no PGRST202"
+  }
+}

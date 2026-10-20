@@ -1,0 +1,47 @@
+{
+  "checkedAt": "2026-10-20T05:35:00Z",
+  "project": "gntpxffonjvnvadjclpl",
+  "postgrest": {
+    "cacheLoadLog": "Schema cache loaded 101 Relations, 132 Relationships, 140 Functions, 0 Domain Representations, 4 Media Type Handlers, 1196 Timezones",
+    "openApiPathCount": 241,
+    "openApiRpcPathCount": 139,
+    "rpcPresent": {
+      "reserve_inventory": true,
+      "commit_inventory": true,
+      "review_prescription": true,
+      "create_checkout_order": true,
+      "get_catalog_light": true,
+      "branch_inventory_summary": true
+    }
+  },
+  "probeResults": {
+    "wrongArgumentNames": {
+      "rpc": "reserve_inventory",
+      "status": 404,
+      "code": "PGRST202",
+      "explanation": "Probe sent p_branch_id/p_session_id/p_kind/p_ttl_secs. The deployed signature is reserve_inventory(p_product_id, p_quantity, p_reservation_kind, p_reservation_ref, p_idempotency_key, p_expires_in_secs). PostgREST correctly reported no matching signature; this was not evidence of a missing schema-cache entry."
+    },
+    "correctArgumentNames": {
+      "rpc": "reserve_inventory",
+      "status": 400,
+      "result": "Function matched; request reached business validation (missing test product)."
+    },
+    "reviewPrescription": {
+      "status": 403,
+      "result": "Function matched; service caller lacked the pharmacist/auth context."
+    }
+  },
+  "freshCheckout": {
+    "edgeFunction": "create-order",
+    "status": 200,
+    "orderCreated": true,
+    "pgrst202": false,
+    "conflicts": 0,
+    "orderTotal": 19.75,
+    "coupon": null,
+    "syntheticOnly": true,
+    "cleanupVerified": true,
+    "evidence": "docs/evidence/session-17/CHECKOUT_FRESH.json"
+  },
+  "conclusion": "B-08 closed. All 139 exposed RPC paths were present before and after a schema reload; reserve_inventory and commit_inventory are exposed and execute for authenticated callers. The previously recorded PGRST202 was caused by a probe/request using stale parameter names (and an invalid reservation kind), not by a missing role-scoped function. No cache-heal cron is required. Keep a post-deploy RPC smoke check in the release battery."
+}

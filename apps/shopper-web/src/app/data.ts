@@ -1,7 +1,5 @@
-import brandLogo from "@assets/brand/logo.png";
 import brandMark from "@assets/brand/mark.png";
 import heroIcon from "@assets/brand/hero-icon.png";
-import heroLogo from "@assets/brand/hero-logo.png";
 import pharmacyInterior from "../assets/pharmacy-interior.jpg";
 import pharmacyInteriorBrand from "../assets/pharmacy-interior-brand.jpg";
 import pharmacyInteriorCounter from "../assets/pharmacy-interior-counter.jpg";
@@ -27,10 +25,9 @@ export const images = {
   pic3: pharmacyInteriorShelves,
   homeWide: pharmacyHomeWide,
   homePortrait: pharmacyHomePortrait,
-  logo: brandLogo,
+  logo: brandMark,
   logoMark: brandMark,
   logoHero: heroIcon,
-  heroLogo,
   videoLink: "https://www.canva.com/design/DAHFcw0san0/rFsIDX1QRsFF_QYZua20hA/watch?embed",
 };
 

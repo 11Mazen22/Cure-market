@@ -1,0 +1,28 @@
+﻿{
+    "startedAt":  "2026-10-20T05:33:56.9770109Z",
+    "productId":  "48280558-9650-4c6a-a740-42c8a8befe0a",
+    "productInsertStatus":  201,
+    "inventoryStateInsertStatus":  409,
+    "inventoryInsertStatus":  201,
+    "userId":  "3db7a5e8-9b80-449e-a8d6-2335464d4eef",
+    "userCreateStatus":  200,
+    "loginStatus":  200,
+    "reservationId":  "a80882dd-794a-4dd7-98c8-2b193e21f107",
+    "reservationStatus":  200,
+    "reservationAvailableAfter":  4,
+    "edgeStatus":  200,
+    "orderId":  "3cc3b79d-1b56-4533-b840-bed9c831bae7",
+    "orderStatus":  "pending",
+    "orderTotal":  19.75,
+    "paymentStatus":  "pending",
+    "conflictCount":  0,
+    "pgrst202":  false,
+    "responseSummary":  "{\"order\":{\"id\":\"3cc3b79d-1b56-4533-b840-bed9c831bae7\",\"created_at\":\"2026-10-20T05:34:28.624Z\",\"status\":\"pending\",\"payment_status\":\"pending\",\"subtotal\":1,\"shipping_fee\":18.75,\"total\":19.75,\"branch_id\":\"masakin-dhabbat-2\",\"zone_name\":\"Zone A â Nearby (â¤2 km)\"},\"conflicts\":[]}",
+    "cleanup":  {
+                    "email":  "s17.checkout.1fce205c919e@example.com",
+                    "orderKey":  "s17-order-1fce205c919e",
+                    "reserveKey":  "s17-reserve-1fce205c919e",
+                    "sessionRef":  "s17-session-1fce205c919e",
+                    "code":  "S17QA-1FCE205C919E"
+                }
+}

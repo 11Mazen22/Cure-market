@@ -31,6 +31,10 @@ interface AiAssistantFloatProps {
   hidden?: boolean;
   /** Merchant display name used in the panel header. */
   merchantName: string;
+  /** Optional positioning override for shells with a fixed bottom navigation bar. */
+  launcherBottom?: string;
+  /** Optional positioning override for the open panel in the same shell. */
+  panelBottom?: string;
 }
 
 const SUGGESTIONS: { ar: string; en: string }[] = [
@@ -39,7 +43,13 @@ const SUGGESTIONS: { ar: string; en: string }[] = [
   { ar: "عندكم فيتامين سي؟", en: "Do you have vitamin C?" },
 ];
 
-export function AiAssistantFloat({ isArabic, hidden = false, merchantName }: AiAssistantFloatProps) {
+export function AiAssistantFloat({
+  isArabic,
+  hidden = false,
+  merchantName,
+  launcherBottom,
+  panelBottom,
+}: AiAssistantFloatProps) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -114,7 +124,10 @@ export function AiAssistantFloat({ isArabic, hidden = false, merchantName }: AiA
           "fixed bottom-4 z-[75] inline-flex h-12 items-center gap-2 rounded-full px-4 text-white shadow-[0_16px_36px_rgba(14,126,116,0.38)] transition-all hover:shadow-[0_20px_44px_rgba(14,126,116,0.5)] active:scale-95 md:bottom-6",
           isArabic ? "left-4 md:left-6" : "right-4 md:right-6",
         )}
-        style={{ background: "linear-gradient(135deg,#0E7E74 0%,#0a5f58 100%)" }}
+        style={{
+          background: "linear-gradient(135deg,#0E7E74 0%,#0a5f58 100%)",
+          bottom: launcherBottom,
+        }}
       >
         {open ? <X className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
         <span className="hidden text-xs font-black sm:inline">
@@ -133,7 +146,7 @@ export function AiAssistantFloat({ isArabic, hidden = false, merchantName }: AiA
             "fixed bottom-[4.6rem] z-[75] flex w-[min(22.5rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_28px_70px_rgba(2,44,34,0.28)] md:bottom-[5.5rem]",
             isArabic ? "left-4 md:left-6" : "right-4 md:right-6",
           )}
-          style={{ height: "min(60vh, 30rem)" }}
+          style={{ height: "min(60vh, 30rem)", bottom: panelBottom }}
         >
           {/* Header */}
           <div

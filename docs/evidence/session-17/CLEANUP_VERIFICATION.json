@@ -1,0 +1,26 @@
+{
+  "checkedAt": "2026-10-20T05:36:00Z",
+  "scope": "session-17 fresh checkout synthetic fixtures",
+  "identifiers": {
+    "orderId": "3cc3b79d-1b56-4533-b840-bed9c831bae7",
+    "userId": "3db7a5e8-9b80-449e-a8d6-2335464d4eef",
+    "productId": "48280558-9650-4c6a-a740-42c8a8befe0a",
+    "reservationId": "a80882dd-794a-4dd7-98c8-2b193e21f107"
+  },
+  "remainingRows": {
+    "auth_users": 0,
+    "cart_items": 0,
+    "inventory": 0,
+    "inventory_reservations": 0,
+    "inventory_state": 0,
+    "notification_outbox": 0,
+    "notifications": 0,
+    "order_items": 0,
+    "orders": 0,
+    "products": 0,
+    "profiles": 0,
+    "stock_movements": 0
+  },
+  "result": "ZERO_RESIDUE",
+  "businessDataUntouched": true
+}

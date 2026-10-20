@@ -5,6 +5,24 @@
 **Workspace:** `I:\White-template-Implementation-Isolated` (git repo since session 8 — `main` initial commit `9e02e813…` pushed to the fresh private `White-ecommerce-project-clean`; `R-01` closed)
 **Live DB:** `gntpxffonjvnvadjclpl` (`Motahheda Pharmacy`) — accessed **read-only** throughout
 
+**Brand (customer-facing):** **Cure Market only** — `كيور ماركت` in Arabic. No United Pharmacy
+name, Arabic name, slogan or asset is permitted on any surface (web, native, admin, email, database).
+Session 17 closed the remaining leaks: the artwork wordmark, the six `public."Branch"` display names
+that the customer checkout renders, and the account-verification / password-reset email templates.
+
+**Session 17 (2026-10-20) headline:** two real defects fixed and verified in a real browser (the AI
+assistant was absent from the whole mobile DOM because the mobile shell never mounted it; the mobile
+hero showed a second, mismatched wordmark baked into the artwork), **`B-08` closed** (the PostgREST
+RPC surface was complete - the `PGRST202` responses came from probes using non-existent parameter
+names - and a fresh synthetic checkout through the deployed `create-order` Edge Function returned
+200 with server-computed pricing and zero conflicts), the cron backlog audited with the four safe
+jobs re-enabled and `auto-dispatch-tick` deliberately left off as a go-live action, the customer
+branch names and email templates re-branded, and the first browser E2E run on desktop **and**
+mobile (12 PASS / 3 PARTIAL / 2 NOT TESTED). Battery green (lint, build, 16/16, 15/15, 117/117,
+native typecheck, API build). **No gate upgrade** — `B-02` (no staging), `UJ-18`, `R-10`/`SEC-019`,
+`AR-03`, the `apps/api` database credential and the unpublished bundle remain. No push, no
+deployment. Evidence: `SESSION_17_EXECUTION_REPORT.md`, `docs/evidence/session-17/`.
+
 **Session 6 (2026-10-19) headline:** every locally executable workstream closed out with green gates —
 `npm run lint` (typecheck + no-console + white-label) PASS, `npm run build` PASS, tests 16/16 (web) +
 15/15 (domain) + 117/117 (AI gateway), storage-archive multiset re-verification PASS — but **no gate

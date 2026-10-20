@@ -423,3 +423,84 @@ provisioning removed as a prerequisite; Git push and Vercel/Git deploys stayed o
 Journey aggregate unchanged: **11 PASS / 4 PARTIAL / 2 NOT TESTED** within UJ-01..17;
 UJ-18 BLOCKED, UJ-19 RESOLVED. Release status unchanged:
 `NOT READY - BLOCKERS REMAIN`.
+
+## 11. Session-17 addendum - mobile assistant, branding closure, `B-08` closed, cron backlog (2026-10-20)
+
+### Resolved this session
+
+- **`B-08` - CLOSED.** The PostgREST schema-cache availability risk did not reproduce and its
+  original evidence was misread. The cache loads `101 Relations, 132 Relationships, 140 Functions`;
+  the OpenAPI document exposes 241 paths / 139 RPC paths and includes `reserve_inventory`,
+  `commit_inventory`, `review_prescription` and `create_checkout_order`. The `PGRST202` responses
+  came from probes that sent **non-existent parameter names** (`p_branch_id`, `p_session_id`,
+  `p_kind`, `p_ttl_secs`) and an invalid reservation kind - PostgREST correctly reported "no
+  function matches that signature". With the real signature the same RPC returns `400`/`403`, and a
+  fresh synthetic checkout through the deployed `create-order` Edge Function returned **200** with
+  server-computed pricing (subtotal 1 + delivery 18.75 = 19.75), **0 conflicts** and no `PGRST202`.
+  No cache-heal cron is required; keep a post-deploy RPC surface smoke check in the battery.
+  Evidence: `docs/evidence/session-17/B08_RPC_CACHE_VERIFICATION.json`, `CHECKOUT_FRESH.json`,
+  `CLEANUP_VERIFICATION.json` (12/12 tables at 0 rows).
+- **Mobile AI assistant - FIXED.** `layout.tsx` renders two shells and the mobile one never mounted
+  `AiAssistantFloat`; the launcher was absent from the whole mobile DOM. It now renders in
+  `ShopperMobileLayout` with an offset that clears the fixed bottom navigation, and a live 200 AI
+  turn was captured at `390x844` (`docs/evidence/session-17/AI_BROWSER_CHAT_MOBILE.json`).
+- **Mobile hero / brand assets - FIXED.** The shipped artwork carried a different wordmark baked
+  into the raster image, which produced the duplicated, mismatched wordmark on mobile. The logo
+  region was cropped out of every affected illustration (backup kept outside the repository) and
+  the four unused full-wordmark assets were deleted; the storefront now uses the clean mark plus
+  live brand text.
+- **Customer-visible branch brand - FIXED.** The shopper checkout renders `Branch.nameAr/nameEn`
+  to the customer, and those six rows still carried the legacy operator brand. Migration
+  `supabase/migrations/20261020180000_rebrand_branches_to_cure_market.sql` re-brands the display
+  names only (no id, address, coordinates, zone mapping, order or staff change) and is applied and
+  verified in production.
+- **Email branding - FIXED.** Account-verification and password-reset templates
+  (`supabase/functions/email-webhook/index.ts`) now use `كيور ماركت` in every subject, header,
+  body and footer.
+- **Cron backlog - AUDITED, SAFE JOBS RE-ENABLED.** Jobs 6, 9, 10 and 11 were re-enabled and
+  verified (`expire-stale-reservations` ran successfully; `cleanup_stale_driver_locations`
+  removed 8 rows past the 7-day retention window; `refresh_prescription_storage_integrity`
+  reported its audit; `generate-embeddings-tick` ran 9 times - embeddings are computed locally in
+  the Edge Runtime, so there is no provider cost). Job 7 `auto-dispatch-tick` is deliberately left
+  **disabled**: it assigns real orders to real drivers and can notify real drivers, which crosses
+  the "no real customer / third-party contact" boundary of this test phase. All five jobs stopped
+  at the same moment (2026-10-17 ~12:03 UTC) and no migration disables them - the pause is
+  operator-driven, consistent with the reset-rehearsal guidance.
+  Evidence: `docs/evidence/session-17/CRON_JOB_AUDIT.json`.
+- **Edge-function inventory - CORRECTED.** The revisions in earlier reports were stale; the live
+  list is in `docs/evidence/session-17/EDGE_FUNCTION_INVENTORY.json` (13 functions, all ACTIVE).
+- **Browser E2E - EXECUTED.** Desktop `1440x900` and mobile `390x844`: home, products, register and
+  a full AI round trip; 0 legacy brand strings in the DOM, 0 console errors, 0 failed requests.
+
+### New findings (need an owner decision, nothing was deleted)
+
+- **3 prescription images are lost**: 3 of 7 prescriptions (all `submission_source='scan'`,
+  dated 2026-09-04) reference storage objects that no longer exist; they are not recoverable by
+  re-pointing. **3 orphan objects** remain in the private `prescriptions` bucket (1 follows the
+  current `<user_id>/<prescription_id>` convention). No prescription row and no storage object was
+  deleted or modified. Private access control was re-verified (bucket private, customer policies
+  owner-scoped, staff read-all present).
+- **`apps/api` has no database credential.** The Supavisor pooler is reachable, so the missing
+  piece is a role/password, not connectivity. The API's Prisma queries hit RLS-protected tables, so
+  a usable role needs BYPASSRLS-equivalent rights over tables that also hold private prescription
+  data - that is a security expansion requiring owner approval, not a configuration fix. No role was
+  created; `apps/api` is optional and no shipped surface depends on it.
+  Evidence: `docs/evidence/session-17/API_DB_CONNECTIVITY.json`.
+
+### Still open
+
+- `B-02` no staging environment - re-verified: no container runtime locally, the customer
+  organization holds only production, the other two Supabase projects belong to a Vercel-managed
+  organization and to the unrelated Noata platform, and a preview branch can incur hourly compute
+  charges that cannot be pre-confirmed with the available tooling. No cost was incurred.
+  Evidence: `docs/evidence/session-17/STAGING_ASSESSMENT.json`.
+- `UJ-18` destructive reset gate-closed; `R-10`/`SEC-019` operator housekeeping; `AR-03`
+  leaked-password protection not enabled (no management-API token path).
+- The live site (`https://unitedpharmacy.net`, Hostinger) still serves the previous bundle, so the
+  mobile-assistant and asset fixes are **not** published yet; no deployment was performed in
+  session 17.
+
+Journey aggregate after session 17: **12 PASS / 3 PARTIAL / 2 NOT TESTED** within UJ-01..17
+(`UJ-06` upgraded to PASS at the HTTP layer after the fresh checkout; `UJ-09`, `UJ-15`, `UJ-16`
+remain PARTIAL; `UJ-05` and `UJ-07` remain NOT TESTED). UJ-18 BLOCKED, UJ-19 RESOLVED. Release
+status unchanged: `NOT READY - BLOCKERS REMAIN`.

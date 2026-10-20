@@ -1,0 +1,24 @@
+{
+  "settled": true,
+  "launcherBox": {
+    "x": 322,
+    "y": 706.40625,
+    "width": 52,
+    "height": 48
+  },
+  "panelBox": {
+    "x": 16,
+    "y": 216.8125,
+    "width": 358,
+    "height": 480
+  },
+  "net": [
+    {
+      "url": "https://gntpxffonjvnvadjclpl.supabase.co/functions/v1/ai-gateway",
+      "status": 200,
+      "body": "{\"reply\":\" The store name is \\\"Cure Market\\\".\",\"route\":{\"task\":\"product_discovery\",\"model\":\"Fanar-S-1-7B\",\"providerModel\":\"/fanar/Fanar-S-1-7B-20241231\",\"auto\":true,\"fallbackUsed\":false},\"usage\":{\"promptTokens\":276,\"completionTokens\":11,\"totalTokens\":287},\"tools\":[{\"tool\":\"search_catalog\",\"ok\":true,\"ms\":916}],\"correlationId\":\"cc08981a-0dca-4f31-a5ab-2a9a949c41b8\"}"
+    }
+  ],
+  "text": "AI assistant\n\nCure Market · Auto — best available model\n\nHello, what is the store name?\n\n The store name is \"Cure Market\".\n\nNo medical advice or dosages — anything medication-related is reviewed by the pharmacist.",
+  "consoleErrors": []
+}

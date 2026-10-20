@@ -52,7 +52,7 @@ async function main() {
   const branches = [
     {
       id:          "gardenia",
-      nameAr:      "المتجر الصحي - جاردينيا سيتي",
+      nameAr:      "كيور ماركت - جاردينيا سيتي",
       nameEn:      "Cure Market - Gardenia City",
       governorate: "Cairo",
       area:        "القاهرة الجديدة",
@@ -64,7 +64,7 @@ async function main() {
     },
     {
       id:          "maadi",
-      nameAr:      "المتجر الصحي - المعادي",
+      nameAr:      "كيور ماركت - المعادي",
       nameEn:      "Cure Market - Maadi",
       governorate: "Cairo",
       area:        "المعادي",
@@ -76,8 +76,8 @@ async function main() {
     },
     {
       id:          "masakin-dhabbat",
-      nameAr:      "المتجر الصحي - مساكن الضباط ١",
-      nameEn:      "Cure Market - Masakin Al-Dabbat 1",
+      nameAr:      "كيور ماركت - مساكن الضباط ١",
+      nameEn:      "Cure Market - Masakin Al-Dabbat",
       governorate: "Cairo",
       area:        "مدينة نصر",
       address:     "عمارة 336 شارع فاطمة الزهراء متفرع من الميثاق، مدينة نصر",
@@ -88,7 +88,7 @@ async function main() {
     },
     {
       id:          "masakin-dhabbat-2",
-      nameAr:      "المتجر الصحي - مساكن الضباط ٢",
+      nameAr:      "كيور ماركت - مساكن الضباط ٢",
       nameEn:      "Cure Market - Masakin Al-Dabbat 2",
       governorate: "Cairo",
       area:        "مدينة نصر",
@@ -100,7 +100,7 @@ async function main() {
     },
     {
       id:          "ismailia-14",
-      nameAr:      "المتجر الصحي - شارع الاسماعيليه ١٤",
+      nameAr:      "كيور ماركت - شارع الاسماعيليه ١٤",
       nameEn:      "Cure Market - Ismailia St. No. 14",
       governorate: "Cairo",
       area:        "مدينة نصر",
@@ -112,7 +112,7 @@ async function main() {
     },
     {
       id:          "ismailia-13",
-      nameAr:      "المتجر الصحي - شارع الاسماعيليه ١٣",
+      nameAr:      "كيور ماركت - شارع الاسماعيليه ١٣",
       nameEn:      "Cure Market - Ismailia St. No. 13",
       governorate: "Cairo",
       area:        "مدينة نصر",

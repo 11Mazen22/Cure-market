@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════════════════════
--- CARE MARKET — FUZZY SEARCH RPC
+-- CURE MARKET — FUZZY SEARCH RPC
 -- Run this entire block once in the Supabase SQL Editor.
 -- ═══════════════════════════════════════════════════════════════════════════════
 

@@ -1,0 +1,75 @@
+{
+  "checkedAt": "2026-10-20T17:50:00Z",
+  "project": "gntpxffonjvnvadjclpl",
+  "finding": "Five scheduled maintenance jobs were inactive. They all stopped running at the same moment (2026-10-17 ~12:03 UTC) and no migration in the repository disables them; the reset-rehearsal guidance (supabase/seed/merchant_clean_reset_v2_prepared.sql) instructs an operator to pause business jobs before a destructive reset, so the pause is operator-driven, not migration-driven. No record of the exact actor exists.",
+  "jobs": [
+    {
+      "jobid": 6,
+      "name": "expire-stale-reservations",
+      "schedule": "*/15 * * * *",
+      "previousState": "inactive",
+      "action": "re-enabled",
+      "verification": "ran successfully at 2026-10-20 17:45:00 UTC (cron.job_run_details status=succeeded)",
+      "risk": "none - only releases reservations whose expires_at has passed; 0 active reservations existed at enable time",
+      "acl": "authenticated, service_role can execute (job runs as SET LOCAL ROLE authenticated)",
+      "identityDependency": "hardcoded JWT sub resolves to an existing admin profile (verified, no longer blocking)"
+    },
+    {
+      "jobid": 7,
+      "name": "auto-dispatch-tick",
+      "schedule": "20 seconds",
+      "previousState": "inactive",
+      "action": "left disabled on purpose",
+      "verification": "not enabled",
+      "risk": "enabling would assign real pending orders to real driver accounts and can emit real driver notifications; the workspace operates production as a synthetic-only test environment, so this is a go-live action, not a release action",
+      "currentState": "0 orders are in an unassigned/pending state, so no dispatch backlog is being silently lost while it stays off",
+      "acl": "authenticated, service_role can execute",
+      "identityDependency": "hardcoded JWT sub resolves to an existing admin profile"
+    },
+    {
+      "jobid": 9,
+      "name": "cleanup-stale-driver-locations",
+      "schedule": "30 3 * * *",
+      "previousState": "inactive",
+      "action": "re-enabled and function executed once for verification",
+      "verification": "public.cleanup_stale_driver_locations() deleted 8 rows older than the 7-day retention window; driver_locations went 17 -> 9 rows",
+      "risk": "low - retention sweep of ephemeral GPS ping rows only; no business record touched",
+      "acl": "postgres, service_role"
+    },
+    {
+      "jobid": 10,
+      "name": "audit-prescription-storage-integrity",
+      "schedule": "17 3 * * *",
+      "previousState": "inactive",
+      "action": "re-enabled and function executed once for verification",
+      "verification": "public.refresh_prescription_storage_integrity() returned {missing_references: 3, orphan_objects: 3}; the function is non-destructive by design (audit only)",
+      "risk": "none - writes only status columns and integrity events",
+      "acl": "postgres, service_role"
+    },
+    {
+      "jobid": 11,
+      "name": "generate-embeddings-tick",
+      "schedule": "*/2 * * * *",
+      "previousState": "inactive",
+      "action": "re-enabled",
+      "verification": "9 successful runs between 17:44 and 17:50 UTC; products_pending_embedding is 0 so the worker is currently a no-op",
+      "risk": "none - embeddings are computed locally inside the Edge Runtime (gte-small), no external AI provider and therefore no per-call cost",
+      "acl": "postgres, service_role; vault secret 'cron_secret' exists and the edge function secret is configured"
+    }
+  ],
+  "unchangedJobs": [
+    { "jobid": 12, "name": "cleanup-completed-cron-history", "schedule": "23 * * * *", "state": "active (unchanged)" }
+  ],
+  "prescriptionStorageFindings": {
+    "prescriptionsTotal": 7,
+    "imageAvailable": 2,
+    "imageMissing": 3,
+    "notApplicable": 2,
+    "orphanObjectsInBucket": 3,
+    "orphanObjectsMatchingCurrentPathConvention": 1,
+    "missingRowsRecoverableByRePointing": 0,
+    "interpretation": "3 real scan-submitted prescriptions (2026-09-04) reference storage objects that no longer exist; the images are not recoverable by re-pointing and the rows were NOT deleted. 3 orphan objects remain in the private bucket, 1 of which follows the current <user_id>/<prescription_id> convention.",
+    "actionTaken": "reported only - no prescription row or storage object was deleted or modified; cleanup of orphan objects requires owner confirmation",
+    "accessControlVerified": "storage bucket 'prescriptions' is private (public=false); customer read/write policies are owner-scoped; pharmacist/admin/manager staff-read-all policies present"
+  }
+}

@@ -178,7 +178,7 @@ serve(async (req: Request) => {
                 </td>
                 <td align="left" valign="middle">
                   <span class="en" style="display:block; color:#FFFFFF; font-size:17px; font-weight:700; letter-spacing:0.2px; line-height:1.2;">Cure Market</span>
-                  <span class="ar" style="display:block; color:rgba(255,255,255,0.72); font-size:14px; font-weight:600; line-height:1.4;">المتجر الصحي</span>
+                  <span class="ar" style="display:block; color:rgba(255,255,255,0.72); font-size:14px; font-weight:600; line-height:1.4;">كيور ماركت</span>
                 </td>
               </tr>
             </table>
@@ -273,7 +273,7 @@ serve(async (req: Request) => {
           <td class="stack-padding" style="background-color:#FAFBFC; border-top:1px solid ${brand.border}; padding: 28px 40px;">
             <p class="en" style="margin:0 0 6px 0; color:${brand.bodySoft}; font-size:12.5px; line-height:1.6; text-align:center;">${ignoreEn}</p>
             <p class="ar" style="margin:0 0 14px 0; color:${brand.bodySoft}; font-size:13px; line-height:1.8; text-align:center;">${ignoreAr}</p>
-            <p class="en" style="margin:0; color:#B5BCC6; font-size:11.5px; text-align:center;">&copy; Cure Market · المتجر الصحي</p>
+            <p class="en" style="margin:0; color:#B5BCC6; font-size:11.5px; text-align:center;">&copy; Cure Market · كيور ماركت</p>
           </td>
         </tr>
 
@@ -287,7 +287,7 @@ serve(async (req: Request) => {
   };
 
   if (actionType === "signup") {
-    subject = "Verify your Cure Market account | تفعيل حساب المتجر الصحي";
+    subject = "Verify your Cure Market account | تفعيل حساب كيور ماركت";
     text = `Welcome to Cure Market!\n\nPlease confirm your email address by clicking the link below:\n\n${actionLink}\n\nIf you did not request this, you can safely ignore this email.`;
     html = generateEmailTemplate(
       "Verify your email",
@@ -295,7 +295,7 @@ serve(async (req: Request) => {
       "Account activation",
       "تفعيل الحساب",
       "Welcome to Cure Market",
-      "مرحباً بك في المتجر الصحي",
+      "مرحباً بك في كيور ماركت",
       "Thank you for choosing us for your healthcare needs. To activate your account and start exploring our premium pharmacy experience, please verify your email address.",
       "شكراً لاختيارك صيدليتنا لتلبية احتياجاتك الصحية. لتفعيل حسابك والبدء في استكشاف تجربة الصيدلية المتميزة لدينا، يرجى تأكيد عنوان بريدك الإلكتروني.",
       "Verify Email Address",
@@ -303,7 +303,7 @@ serve(async (req: Request) => {
       "For your security, this verification link is unique to your account and should not be shared with anyone.",
       "لأمانك، هذا الرابط خاص بحسابك ولا يجب مشاركته مع أي شخص آخر.",
       "This is an automated message from Cure Market. If you did not create this account, you can safely ignore this email.",
-      "هذه رسالة تلقائية من المتجر الصحي. إذا لم تقم بإنشاء هذا الحساب، يمكنك تجاهل هذه الرسالة بأمان.",
+      "هذه رسالة تلقائية من كيور ماركت. إذا لم تقم بإنشاء هذا الحساب، يمكنك تجاهل هذه الرسالة بأمان.",
       actionLink,
     );
   } else if (actionType === "recovery") {
@@ -317,13 +317,13 @@ serve(async (req: Request) => {
       "Reset Your Password",
       "إعادة تعيين كلمة المرور",
       "We received a request to reset the password for your Cure Market account. Click the button below to choose a new password.",
-      "لقد تلقينا طلباً لإعادة تعيين كلمة المرور لحسابك في المتجر الصحي. انقر على الزر أدناه لاختيار كلمة مرور جديدة.",
+      "لقد تلقينا طلباً لإعادة تعيين كلمة المرور لحسابك في كيور ماركت. انقر على الزر أدناه لاختيار كلمة مرور جديدة.",
       "Reset Password",
       "إعادة تعيين",
       "This link will expire in 24 hours. If you didn't request a password reset, no action is needed — your password will remain unchanged.",
       "ستنتهي صلاحية هذا الرابط خلال ٢٤ ساعة. إذا لم تطلب إعادة تعيين كلمة المرور، لا حاجة لاتخاذ أي إجراء وستبقى كلمة مرورك دون تغيير.",
       "This is an automated message from Cure Market. If you did not request this, you can safely ignore this email.",
-      "هذه رسالة تلقائية من المتجر الصحي. إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة بأمان.",
+      "هذه رسالة تلقائية من كيور ماركت. إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة بأمان.",
       actionLink,
     );
   } else if (actionType === "email_change") {
@@ -343,7 +343,7 @@ serve(async (req: Request) => {
       "If you didn't request this change, please secure your account or contact support immediately.",
       "إذا لم تطلب هذا التغيير، يرجى تأمين حسابك أو التواصل مع الدعم فوراً.",
       "This is an automated message from Cure Market. If you did not request this, you can safely ignore this email.",
-      "هذه رسالة تلقائية من المتجر الصحي. إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة بأمان.",
+      "هذه رسالة تلقائية من كيور ماركت. إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة بأمان.",
       actionLink,
     );
   } else {

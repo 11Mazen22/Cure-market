@@ -1,0 +1,80 @@
+{
+  "checkedAt": "2026-10-20T18:00:00Z",
+  "decision": "Customer-facing branding is Cure Market only. No United Pharmacy name, Arabic name, slogan or asset may appear on any storefront, admin, native, email or database surface.",
+  "scans": [
+    {
+      "surface": "web application source (apps/shopper-web)",
+      "method": "ripgrep over ts/tsx/js/json/html",
+      "result": "0 hits for United Pharmacy / United Pharmacies / Care Market / CARE MARKET / المتجر الصحي / صيدليات المتحدة"
+    },
+    {
+      "surface": "native application source (apps/shopper-native)",
+      "method": "ripgrep over ts/tsx/js/json/html",
+      "result": "0 hits"
+    },
+    {
+      "surface": "shared packages (packages/*)",
+      "method": "ripgrep over ts/tsx/js/json/html",
+      "result": "0 hits; merchant identity resolves to Cure Market / كيور ماركت (packages/design-tokens/src/whiteLabel.ts)"
+    },
+    {
+      "surface": "edge functions (supabase/functions)",
+      "method": "ripgrep over ts",
+      "result": "0 hits after the account-verification / password-reset email templates were re-branded (supabase/functions/email-webhook/index.ts)"
+    },
+    {
+      "surface": "production database, all public text columns",
+      "method": "dynamic SQL scan of every text/varchar/citext column in schema public for 4 legacy patterns",
+      "result": "only public.\"Branch\".nameAr / nameEn matched (6 rows each) - see remediation below; no other table contained legacy branding"
+    },
+    {
+      "surface": "brand raster assets",
+      "method": "visual inspection of every brand/hero image plus the pharmacy illustration set",
+      "result": "the shipped wordmark and the pharmacy illustrations carried a different wordmark; full-wordmark assets and the illustration logos were removed from the bundle and the illustrations were re-cropped to exclude the baked logo"
+    },
+    {
+      "surface": "rendered DOM (desktop 1440x900 and mobile 390x844)",
+      "method": "Playwright: innerText + full HTML of home, products, register and the AI panel",
+      "result": "0 hits on every page in both viewports"
+    }
+  ],
+  "remediations": [
+    {
+      "target": "apps/shopper-web/src/assets/pharmacy-*.jpg (home hero, auth layout, About gallery)",
+      "action": "re-cropped the top region that carried the baked logo; source files overwritten after a backup copy was taken outside the repository",
+      "result": "home hero no longer shows a second wordmark; the mobile hero overlap defect is resolved"
+    },
+    {
+      "target": "assets/brand/logo.png, assets/brand/hero-logo.png, apps/shopper-native/assets/splash-logo.png, apps/shopper-native/app/assets/logo.png",
+      "action": "deleted (unused by any runtime path); the storefront now uses the clean brand mark and live brand text",
+      "result": "no legacy wordmark image can be served by any build output"
+    },
+    {
+      "target": "apps/shopper-web/src/app/data.ts + About page",
+      "action": "the OpenGraph logo and the About-page brand block now use the mark; the squeezed full wordmark image was removed from the import graph",
+      "result": "no legacy wordmark remains reachable from the bundle"
+    },
+    {
+      "target": "public.\"Branch\" (6 rows)",
+      "action": "migration supabase/migrations/20261020180000_rebrand_branches_to_cure_market.sql - display names only, no id/address/coordinates/zone changes; applied to production and verified",
+      "reason": "the shopper checkout renders Branch.nameAr/nameEn to the customer, so the legacy brand was customer-facing",
+      "result": "all six branches now read 'Cure Market - <area>' / 'كيور ماركت - <area>'"
+    },
+    {
+      "target": "supabase/functions/email-webhook/index.ts (account verification, password reset, generic templates)",
+      "action": "Arabic brand strings replaced with كيور ماركت",
+      "result": "email subjects, headers, bodies and footers all carry the Cure Market identity only"
+    },
+    {
+      "target": "apps/api/prisma/seed.ts, database/seed_branches_and_zones.sql, SUPABASE_FUZZY_SEARCH.sql, database/*indexes.sql, PROJECT_HANDBOOK.md, PERFORMANCE_OPTIMIZATION_GUIDE.md, ENGINEERING_ROADMAP.md",
+      "action": "repository-level brand strings aligned to Cure Market",
+      "result": "no stale brand string remains outside historical session reports that document the removal of the previous merchant identity"
+    }
+  ],
+  "verifiedLiveBrand": {
+    "documentTitle": "Cure Market",
+    "aiAssistantPanelHeader": "Cure Market - Auto - best available model",
+    "aiAssistantLiveReply": "The store name is \"Cure Market\".",
+    "mobileBranchHeader": "Cure Market - Gardenia City"
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "generatedAt": "2026-10-20T17:58:20.716Z",
+  "desktop": {
+    "label": "desktop",
+    "pages": {
+      "home": {
+        "url": "http://127.0.0.1:5173/",
+        "title": "Cure Market",
+        "httpOk": true,
+        "aiLauncherPresent": true,
+        "aiLauncherBox": {
+          "x": 1290.359375,
+          "y": 828,
+          "width": 125.640625,
+          "height": 48
+        },
+        "bannedTextHits": [],
+        "heroImages": [],
+        "bodyLength": 3083
+      },
+      "ai": {
+        "settled": true,
+        "panelBox": {
+          "x": 1056,
+          "y": 332,
+          "width": 360,
+          "height": 480
+        },
+        "mentionsCureMarket": true,
+        "panelSnippet": "AI assistant\n\nCure Market · Auto — best available model\n\nWhat is the store name?\n\n The store name is \"Cure Market\".\n\nNo medical advice or dosages — anything medication-related is reviewed by the pharmacist."
+      },
+      "products": {
+        "title": "Products | Cure Market",
+        "bannedTextHits": [],
+        "hasProductCards": true
+      },
+      "register": {
+        "title": "كيور ماركت | رعاية صحية ومنتجات يومية موثوقة لباب بيتك",
+        "bannedTextHits": [],
+        "hasEmailField": true,
+        "hasPasswordField": true
+      }
+    },
+    "aiCalls": [
+      {
+        "status": 200,
+        "body": "{\"reply\":\" The store name is \\\"Cure Market\\\".\",\"route\":{\"task\":\"product_discovery\",\"model\":\"Fanar-S-1-7B\",\"providerModel\":\"/fanar/Fanar-S-1-7B-20241231\",\"auto\":true,\"fallbackUsed\":false},\"usage\":{\"promptTokens\":274,\"completionTokens\":11,\"totalTokens\":285},\"tools\":[{\"tool\":\"search_catalog\",\"ok\":true,\"ms\":1609}],\"correlationId\":\"6529c1b2-88ba-41e3-bc2f-82ba2a436799\"}"
+      }
+    ],
+    "consoleErrors": [],
+    "failedRequests": []
+  },
+  "mobile": {
+    "label": "mobile",
+    "pages": {
+      "home": {
+        "url": "http://127.0.0.1:5173/",
+        "title": "Cure Market",
+        "httpOk": true,
+        "aiLauncherPresent": true,
+        "aiLauncherBox": {
+          "x": 322,
+          "y": 706.40625,
+          "width": 52,
+          "height": 48
+        },
+        "bannedTextHits": [],
+        "heroImages": [
+          "http://127.0.0.1:5173/src/assets/pharmacy-home-wide.jpg"
+        ],
+        "bodyLength": 2302
+      },
+      "ai": {
+        "settled": true,
+        "panelBox": {
+          "x": 16,
+          "y": 216.8125,
+          "width": 358,
+          "height": 480
+        },
+        "mentionsCureMarket": true,
+        "panelSnippet": "AI assistant\n\nCure Market · Auto — best available model\n\nWhat is the store name?\n\n The store name is \"Cure Market\".\n\nNo medical advice or dosages — anything medication-related is reviewed by the pharmacist."
+      },
+      "products": {
+        "title": "Products | Cure Market",
+        "bannedTextHits": [],
+        "hasProductCards": true
+      },
+      "register": {
+        "title": "كيور ماركت | رعاية صحية ومنتجات يومية موثوقة لباب بيتك",
+        "bannedTextHits": [],
+        "hasEmailField": true,
+        "hasPasswordField": true
+      }
+    },
+    "aiCalls": [
+      {
+        "status": 200,
+        "body": "{\"reply\":\" The store name is \\\"Cure Market\\\".\",\"route\":{\"task\":\"product_discovery\",\"model\":\"Fanar-S-1-7B\",\"providerModel\":\"/fanar/Fanar-S-1-7B-20241231\",\"auto\":true,\"fallbackUsed\":false},\"usage\":{\"promptTokens\":274,\"completionTokens\":11,\"totalTokens\":285},\"tools\":[{\"tool\":\"search_catalog\",\"ok\":true,\"ms\":1056}],\"correlationId\":\"593525d4-6297-40fc-b11d-38b8f32f30b7\"}"
+      }
+    ],
+    "consoleErrors": [],
+    "failedRequests": []
+  }
+}

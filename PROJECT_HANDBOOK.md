@@ -1,4 +1,4 @@
-# Care Market — Project Handbook
+# Cure Market — Project Handbook
 
 **Last verified: 2026-09-05.** Everything in this document was confirmed directly against the actual code, config, and (where noted) the live database on that date — not copied from older docs. Where older docs disagree with this one, **this document is correct and they are stale** (see §10 for exactly which ones and why).
 
@@ -12,7 +12,7 @@ This supersedes the architecture described in root `README.md` (which describes 
 
 ## 1. What this project is
 
-**Care Market** (المتجر الصحي) is a pharmacy delivery e-commerce platform serving Egypt (Cairo/Ismailia area branches). Customers order medication and health products for home delivery; pharmacists prepare and verify orders (including prescription review); drivers deliver them. It has three real, actively-developed codebases:
+**Cure Market** (كيور ماركت) is a pharmacy delivery e-commerce platform serving Egypt (Cairo/Ismailia area branches). Customers order medication and health products for home delivery; pharmacists prepare and verify orders (including prescription review); drivers deliver them. It has three real, actively-developed codebases:
 
 - **`apps/shopper-native`** — a React Native / Expo app that is the primary product surface. One app, three personas: customers, drivers, and pharmacists all sign into the *same* app and are routed to different tab sets based on their role.
 - **`apps/shopper-web`** — a Vite/React web app that is both the public storefront (for customers without the native app) *and* the actual staff back-office (order management, inventory, prescriptions review, staff/user administration), embedded under `/admin`.

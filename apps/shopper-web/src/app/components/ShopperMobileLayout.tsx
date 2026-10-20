@@ -6,6 +6,8 @@ import { useLanguage } from "../../contexts/LanguageContext";
 import { useSearchInput } from "../../contexts/SearchContext";
 import { locations, siteContact } from "../data";
 import { getDeliveryWindowCompactLabel } from "../config";
+import { getMerchantConfig } from "../../config/merchantConfig";
+import { AiAssistantFloat } from "./AiAssistantFloat";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { resolveSiteSearchSubmitPath, SiteSearchField } from "./SiteSearchField";
 import { cn } from "./UI";
@@ -60,6 +62,9 @@ export function ShopperMobileLayout() {
     lang === "ar" ? primaryLocation.fullNameAr : primaryLocation.fullNameEn;
   const displayAddress =
     lang === "ar" ? primaryLocation.addressAr : primaryLocation.addressEn;
+  const merchantConfig = getMerchantConfig();
+  const merchantName =
+    lang === "ar" ? merchantConfig.nameAr : merchantConfig.nameEn;
 
   // ── Compute header offset for sticky filter bars ──────────────────────────
   useEffect(() => {
@@ -258,6 +263,23 @@ export function ShopperMobileLayout() {
           <Outlet />
         </div>
       </main>
+
+      {merchantConfig.features.enableAiAssistant ? (
+        <AiAssistantFloat
+          isArabic={lang === "ar"}
+          merchantName={merchantName}
+          launcherBottom={
+            showBottomNav
+              ? "calc(5.6rem + env(safe-area-inset-bottom, 0px))"
+              : undefined
+          }
+          panelBottom={
+            showBottomNav
+              ? "calc(9.2rem + env(safe-area-inset-bottom, 0px))"
+              : undefined
+          }
+        />
+      ) : null}
 
       {showBottomNav ? <MobileBottomNav /> : null}
     </div>
