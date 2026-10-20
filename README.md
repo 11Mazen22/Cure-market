@@ -21,7 +21,7 @@ and [docs/](./docs) for the current release, security, and operations records.
 
 ## Requirements
 
-- Node.js 20–24 (see `engines` in `package.json`)
+- Node.js 22–24 recommended (the optional API requires >=22; the web/native workspaces accept 20+)
 - npm 11
 - Supabase CLI (only for Edge Function deploys, migrations, and secrets)
 - Expo tooling (only for the native app)
@@ -47,6 +47,8 @@ cp apps/shopper-native/.env.example apps/shopper-native/.env.local
 # Optional API
 cp apps/api/.env.example apps/api/.env
 ```
+
+On PowerShell, use `Copy-Item <source> <destination>` for the same three steps.
 
 The minimum web/native configuration is a Supabase project URL and its **public**
 anon/publishable key. The `service_role` key belongs only in server-side runtime
