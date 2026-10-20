@@ -493,14 +493,45 @@ UJ-18 BLOCKED, UJ-19 RESOLVED. Release status unchanged:
   organization holds only production, the other two Supabase projects belong to a Vercel-managed
   organization and to the unrelated Noata platform, and a preview branch can incur hourly compute
   charges that cannot be pre-confirmed with the available tooling. No cost was incurred.
+  **Owner decision recorded 2026-10-20:** production with synthetic fixtures is accepted in
+  writing as the pre-release environment (`B-02` becomes an accepted deviation for the demo/pilot
+  gates; `UJ-18` still needs a real staging dry-run).
   Evidence: `docs/evidence/session-17/STAGING_ASSESSMENT.json`.
+- **`B-04` narrowed to one function - `create-order` (NEW, high priority).** The deployed bundles
+  were pulled and compared with the repository: `track-order` v17, `cancel-order` v11 and
+  `process-return` v12 are **byte-identical** to the repository copies. `create-order` v23 is a
+  *"prescriptions are retired"* build that ignores `prescriptionIds`, never checks
+  `products.requires_prescription` and always passes `p_prescription_ids: []` to
+  `commit_checkout_order`; the repository copy enforces the checkout prescription gate
+  (`422 prescription_required` / `422 prescription_not_approved`, approved ids linked to
+  `order_prescriptions`). The database function does **not** test `requires_prescription`, so
+  nothing else compensates. **Consequence:** with the deployed build a prescription-only product
+  can be ordered without an approved prescription. Nothing was changed; an owner decision plus a
+  regression run (fresh checkout + a `422` negative test) is required.
+  Evidence: `docs/evidence/session-17/EDGE_FUNCTION_DRIFT.json`.
 - `UJ-18` destructive reset gate-closed; `R-10`/`SEC-019` operator housekeeping; `AR-03`
   leaked-password protection not enabled (no management-API token path).
-- The live site (`https://unitedpharmacy.net`, Hostinger) still serves the previous bundle, so the
-  mobile-assistant and asset fixes are **not** published yet; no deployment was performed in
-  session 17.
+- `apps/api` has no database credential (pooler reachable; a usable role needs
+  BYPASSRLS-equivalent rights over private prescription data, so it needs owner approval). The
+  service is optional and no shipped surface depends on it.
+- Hostinger serves a bot/AI-traffic interstitial (HTTP 403, "Checking your browser before
+  accessing…") to the **first** request from a fresh browser profile; the challenge then completes
+  and the app loads. It is generated at the hosting edge (it is also served for static assets) and
+  is not caused by the published bundle - the operator should review the hPanel filter.
+  Evidence: `docs/evidence/session-17/LIVE_DEPLOYMENT.json`.
+
+### Closed by publication this session
+
+- **Live bundle published (owner-authorized, 2026-10-20).** 91 hashed assets + the static files
+  were uploaded to `/domains/unitedpharmacy.net/public_html/`, `index.html` was switched last and
+  300 stale assets of the previous build were pruned. HTTP verification: `/` and all 11 referenced
+  chunks 200, SPA routes 200. Browser verification on the live URL (desktop 1440x900 and mobile
+  390x844): title `Cure Market`, **AI launcher present on both viewports**, a live AI turn per
+  viewport returning HTTP 200 with the reply `The store name is "Cure Market".`, 0 legacy brand
+  strings in the DOM. Rollback material and procedure: `docs/HOSTINGER_RELEASE_RUNBOOK.md`.
 
 Journey aggregate after session 17: **12 PASS / 3 PARTIAL / 2 NOT TESTED** within UJ-01..17
 (`UJ-06` upgraded to PASS at the HTTP layer after the fresh checkout; `UJ-09`, `UJ-15`, `UJ-16`
 remain PARTIAL; `UJ-05` and `UJ-07` remain NOT TESTED). UJ-18 BLOCKED, UJ-19 RESOLVED. Release
-status unchanged: `NOT READY - BLOCKERS REMAIN`.
+status after session 17: **Gate 1 GRANTED WITH A RECORDED DEVIATION (controlled demo); Gates 2 and
+3 DENIED — commercial release `NOT READY`.**

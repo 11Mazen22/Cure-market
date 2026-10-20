@@ -134,7 +134,11 @@ with synthetic fixtures only, and every fixture was verified to zero residue aft
 
 AI assistant (platform capability, not a numbered journey): the launcher is now present on **mobile**
 as well as desktop, and both viewports returned HTTP 200 with `Fanar-S-1-7B` and a successful
-`search_catalog` tool call, answering `The store name is "Cure Market".`
+`search_catalog` tool call, answering `The store name is "Cure Market".` The same verification was
+repeated against the **published** live site (`https://unitedpharmacy.net`, desktop + mobile +
+a manually launched real-user Chrome): title `Cure Market`, AI launcher present, one HTTP 200 AI
+turn per viewport, 0 legacy brand strings in the DOM.
+Evidence: `docs/evidence/session-17/`.
 
 **Session-17 aggregate (UJ-01..17):** **12 PASS** - **3 PARTIAL** (UJ-09, UJ-15, UJ-16) -
 **2 NOT TESTED** (UJ-05, UJ-07). UJ-18 BLOCKED by design; UJ-19 RESOLVED. The formal staging

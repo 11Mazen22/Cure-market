@@ -19,9 +19,18 @@ names - and a fresh synthetic checkout through the deployed `create-order` Edge 
 jobs re-enabled and `auto-dispatch-tick` deliberately left off as a go-live action, the customer
 branch names and email templates re-branded, and the first browser E2E run on desktop **and**
 mobile (12 PASS / 3 PARTIAL / 2 NOT TESTED). Battery green (lint, build, 16/16, 15/15, 117/117,
-native typecheck, API build). **No gate upgrade** — `B-02` (no staging), `UJ-18`, `R-10`/`SEC-019`,
-`AR-03`, the `apps/api` database credential and the unpublished bundle remain. No push, no
-deployment. Evidence: `SESSION_17_EXECUTION_REPORT.md`, `docs/evidence/session-17/`.
+native typecheck, API build). **Owner decisions recorded:** the `B-02` staging deviation was
+**accepted in writing** (production with synthetic fixtures as the pre-release environment) and the
+**publication of the built storefront was authorized** — it is now live on
+`https://unitedpharmacy.net` (91 assets uploaded, `index.html` switched last, 300 stale assets
+pruned, HTTP + browser verification green on desktop and mobile, rollback material kept).
+**New highest-priority finding:** the repo↔deployed edge-function drift is narrowed to
+`create-order` — the **deployed** build ignores the checkout prescription gate (the repository copy
+enforces it, and the database does not compensate), so a prescription-only product can currently be
+ordered without an approved prescription; an owner decision plus a regression run is required.
+**Status: Gate 1 GRANTED WITH A RECORDED DEVIATION (controlled demo); Gates 2–3 DENIED — commercial
+release `NOT READY`.** No push (local branch is 12 commits ahead of `origin/main`), no force-push, no
+billable resource. Evidence: `SESSION_17_EXECUTION_REPORT.md`, `docs/evidence/session-17/`.
 
 **Session 6 (2026-10-19) headline:** every locally executable workstream closed out with green gates —
 `npm run lint` (typecheck + no-console + white-label) PASS, `npm run build` PASS, tests 16/16 (web) +

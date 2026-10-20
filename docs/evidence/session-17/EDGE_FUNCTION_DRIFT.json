@@ -1,0 +1,43 @@
+{
+  "checkedAt": "2026-10-20T19:05:00Z",
+  "purpose": "reconcile the deployed Edge Function sources with the repository (gate row 2.5 / blocker B-04)",
+  "method": "deployed bundle pulled with 'supabase functions download <slug> --project-ref gntpxffonjvnvadjclpl --use-api' into a temporary directory, then compared line-by-line against the repository copy; deployed sources use CRLF line endings while the repository uses LF",
+  "results": [
+    {
+      "function": "track-order",
+      "deployedVersion": 17,
+      "verdict": "IDENTICAL",
+      "evidence": "deployed index.ts = 9615 chars, FNV-1a 3de87cfd; repository index.ts = 9615 chars, FNV-1a 3de87cfd (byte-identical)"
+    },
+    {
+      "function": "cancel-order",
+      "deployedVersion": 11,
+      "verdict": "IDENTICAL",
+      "evidence": "deployed = 4408 chars, FNV-1a 372af8a9; repository = 4408 chars, FNV-1a 372af8a9"
+    },
+    {
+      "function": "process-return",
+      "deployedVersion": 12,
+      "verdict": "IDENTICAL",
+      "evidence": "deployed (index.ts + deno.json) = 184 lines, line hashes match the repository copy exactly (first 171c9a6f / 88f63769 / 811c9dc5, last ca38afd0 / f80c48a8 / 811c9dc5)"
+    },
+    {
+      "function": "create-order",
+      "deployedVersion": 23,
+      "verdict": "DRIFT - CLINICALLY RELEVANT",
+      "evidence": "deployed index.ts = 597 lines, repository index.ts = 670 lines; the two variants are different implementations, not a formatting difference",
+      "deployedBehaviour": "'Prescriptions are retired: nothing here requires, validates or links one.' The function accepts an optional prescriptionIds field but never reads it, never queries products.requires_prescription, and always passes p_prescription_ids: [] to commit_checkout_order. A cart line for a prescription-only product can therefore be ordered without any prescription.",
+      "repositoryBehaviour": "an explicit prescription gate: products with requires_prescription = true require prescriptionIds (422 prescription_required), the referenced prescriptions must belong to the caller and be review_status = 'approved' (422 prescription_not_approved), and the approved ids are linked into order_prescriptions.",
+      "databaseLayer": "commit_checkout_order(p_order, p_items, p_prescription_ids, p_reservation_ids, p_coupon_code) links order_prescriptions but its body does NOT test requires_prescription, so the database does not compensate for the edge function",
+      "runtimeEvidence": "the session-17 fresh synthetic checkout (product without requires_prescription) succeeded against the deployed v23 with HTTP 200, server-computed pricing and 0 conflicts - this proves the deployed happy path, it does not test the prescription path",
+      "interpretation": "either (a) the checkout prescription gate was retired deliberately at the deployed revision and the repository copy is stale, or (b) the safer repository revision was never deployed. The deployed behaviour is the less safe of the two, and the mission requires mandatory pharmacist review, so this must be resolved by an explicit decision - not by a silent deploy"
+    },
+    {
+      "function": "ai-gateway",
+      "deployedVersion": 2,
+      "verdict": "COMPARABLE SET (not byte-comparable)",
+      "evidence": "deployed bundle = 12 files (index/config/registry/router/intent/prompts/ratelimit/redact/tools-handlers/tools/fanar/errors); the repository tree also carries types.ts, package.json and the test suite, so a whole-tree hash is not a like-for-like comparison. The deployed revision is the one verified live in session 16/17 (HTTP 200, Fanar-S-1-7B, search_catalog tool call)."
+    }
+  ],
+  "conclusion": "B-04 is now narrowed to a single function: create-order. Three of the four checked functions are byte-identical to the repository. The create-order difference is behavioural and clinically relevant, so it needs an owner decision plus a regression run (fresh checkout + a 422 prescription_required negative test with a synthetic prescription-required product) before any deploy of that function."
+}

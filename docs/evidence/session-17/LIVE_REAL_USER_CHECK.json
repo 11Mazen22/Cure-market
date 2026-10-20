@@ -1,0 +1,28 @@
+{
+  "home": {
+    "status": 403,
+    "title": "Cure Market",
+    "webdriver": false,
+    "aiLauncherCount": 1,
+    "mentionsCureMarket": true
+  },
+  "mobile": {
+    "title": "Cure Market",
+    "aiLauncherCount": 1,
+    "aiLauncherBox": {
+      "x": 312,
+      "y": 706.4000244140625,
+      "width": 52,
+      "height": 48
+    }
+  },
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 403 ()"
+  ],
+  "badResponses": [
+    {
+      "status": 403,
+      "url": "https://unitedpharmacy.net/"
+    }
+  ]
+}

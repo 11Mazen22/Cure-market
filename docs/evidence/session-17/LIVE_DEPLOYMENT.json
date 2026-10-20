@@ -1,0 +1,77 @@
+{
+  "executedAt": "2026-10-20T18:41:33Z",
+  "target": "https://unitedpharmacy.net",
+  "hosting": "Hostinger shared hosting (hPanel / hcdn)",
+  "authorization": "owner approved the publication in the session-17 decision round (2026-10-20), together with the written acceptance of the B-02 deviation",
+  "artifact": {
+    "source": "apps/shopper-web/dist (npm run build, exit 0)",
+    "entryChunk": "/assets/index-DFKV5iF3.js",
+    "assetFilesUploaded": 91,
+    "assetUploadFailures": 0,
+    "rootFilesUploaded": [".htaccess", "_redirects", "site.webmanifest", "favicon.ico", "favicon-16x16.png", "favicon-32x32.png", "apple-touch-icon.png", "android-chrome-192x192.png", "android-chrome-512x512.png"],
+    "wellKnownUploaded": ".well-known/assetlinks.json",
+    "indexHtmlSwitched": true,
+    "staleAssetsPruned": 300,
+    "liveAssetsBefore": 327,
+    "liveAssetsAfter": 91
+  },
+  "rollbackMaterial": {
+    "previousIndexHtml": "C:\\Users\\mazen\\AppData\\Local\\Temp\\opencode\\release-backups\\20261020-213959\\live-index.html",
+    "deployLog": "C:\\Users\\mazen\\AppData\\Local\\Temp\\opencode\\release-backups\\20261020-213959\\deploy-log.json",
+    "procedure": "docs/HOSTINGER_RELEASE_RUNBOOK.md §5 - re-upload the backed-up index.html; the previous bundle stays valid as long as its hashed assets are present"
+  },
+  "httpVerification": {
+    "GET /": "200 (hcdn, 5277 bytes, references /assets/index-DFKV5iF3.js)",
+    "GET /assets/* (11 referenced chunks)": "all 200",
+    "GET /products": 200,
+    "GET /register": 200,
+    "GET /login": 200,
+    "GET /some-unknown-page": "200 (SPA fallback via .htaccess)",
+    "GET /track/<uuid>": "200 (SPA fallback)"
+  },
+  "browserVerification": {
+    "desktop 1440x900 (headless Chrome)": {
+      "title": "Cure Market",
+      "aiLauncherPresent": true,
+      "aiRoundTrip": "HTTP 200, model Fanar-S-1-7B, tool search_catalog ok, reply: The store name is \"Cure Market\".",
+      "legacyBrandStringsInDom": 0,
+      "productsPageCards": 3,
+      "registerHasEmailAndPasswordFields": true
+    },
+    "mobile 390x844 (headless Chrome, isMobile)": {
+      "title": "Cure Market",
+      "aiLauncherPresent": true,
+      "aiLauncherBox": { "x": 322, "y": 706.4, "width": 52, "height": 48 },
+      "aiRoundTrip": "HTTP 200, same answer",
+      "legacyBrandStringsInDom": 0,
+      "productsPageCards": 24
+    },
+    "realUserChrome (manually launched, navigator.webdriver=false)": {
+      "title": "Cure Market",
+      "aiLauncherPresent": true,
+      "mobileAiLauncherBox": { "x": 312, "y": 706.4, "width": 52, "height": 48 },
+      "note": "see hostingerBotChallenge below"
+    }
+  },
+  "hostingerBotChallenge": {
+    "observed": "the FIRST document request from a fresh browser profile is answered with HTTP 403 and a Hostinger interstitial page ('Checking your browser before accessing. Just a moment...', meta refresh + JS reload). The challenge then completes and the same URL returns 200 with the app.",
+    "scope": "server-side (hcdn) - it is also returned for a static asset request, and it is not produced by the deployed bundle",
+    "clientImpact": "a first-time visitor sees the interstitial briefly before the app loads; the cookie set by the challenge makes every later navigation clean",
+    "notCausedByThisDeployment": "the same challenge is served for binary assets and for paths that existed before the publish; curl/Invoke-WebRequest get 200 directly",
+    "recommendation": "operator to review the Hostinger hPanel bot / AI-traffic filter for this domain (allow-list the storefront or disable the challenge for the site)",
+    "classification": "OBSERVATION - not a release blocker, not a regression"
+  },
+  "notChanged": {
+    "edgeFunctions": "no deploy in this session",
+    "database": "no migration executed as part of the publish (the branch rebrand migration was applied earlier and verified separately)",
+    "nativeApp": "not published (Expo/EAS path, out of scope)"
+  },
+  "evidenceFiles": [
+    "docs/evidence/session-17/LIVE_BROWSER_E2E.json",
+    "docs/evidence/session-17/LIVE_REAL_USER_CHECK.json",
+    "docs/evidence/session-17/live-desktop-home.png",
+    "docs/evidence/session-17/live-mobile-home.png",
+    "docs/evidence/session-17/live-real-user-home.png",
+    "docs/evidence/session-17/live-real-user-mobile.png"
+  ]
+}

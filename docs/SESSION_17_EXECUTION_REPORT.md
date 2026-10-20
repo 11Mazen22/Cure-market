@@ -180,6 +180,40 @@ CRON_SECRET gated), `cancel-order` v11, `process-return` v12,
 
 Not deployed: `email-webhook`, `notification-worker`, `delete-own-account`, `main`.
 
+### 5.1 Repo ↔ deployed drift (blocker `B-04` narrowed to one function)
+
+The deployed bundles were pulled with `supabase functions download <slug> --use-api` and compared
+line-by-line with the repository copies:
+
+| Function | Deployed | Verdict |
+| :--- | :--- | :--- |
+| `track-order` | v17 | **identical** (9615 chars, FNV-1a `3de87cfd` on both sides) |
+| `cancel-order` | v11 | **identical** (4408 chars, `372af8a9`) |
+| `process-return` | v12 | **identical** (184 lines, every line hash matches) |
+| `ai-gateway` | v2 | deployed bundle is a 12-file subset of the repository tree; the live revision is the one verified in session 16/17 |
+| `create-order` | v23 | **DRIFT — clinically relevant** |
+
+**`create-order` drift.** The deployed v23 is a *"prescriptions are retired"* build: it accepts an
+optional `prescriptionIds` field but never reads it, never queries `products.requires_prescription`,
+and always passes `p_prescription_ids: []` to `commit_checkout_order`. The repository copy
+implements the **prescription gate**: a cart line for a prescription-only product is rejected with
+`422 prescription_required` unless the caller supplies prescriptions that are theirs and
+`review_status = 'approved'` (`422 prescription_not_approved`), and the approved ids are linked
+into `order_prescriptions`. The database function `commit_checkout_order` links prescriptions but
+does **not** test `requires_prescription`, so the database does not compensate.
+
+Consequence: with the deployed build, a prescription-only product can be ordered without an
+approved prescription. The session-17 checkout test proves the deployed **happy path** (it used a
+non-prescription synthetic product) — it does not exercise the prescription path.
+
+This is left as an explicit owner decision rather than silently changed: the deployed variant may
+be a deliberate business decision to retire the checkout prescription gate, and the repository
+variant has never been deployed or regression-tested. The recommended next step is to deploy the
+repository variant **after** a regression run (fresh checkout + a `422 prescription_required`
+negative test with a synthetic prescription-required product). Nothing was changed in this session.
+
+Evidence: `docs/evidence/session-17/EDGE_FUNCTION_DRIFT.json`.
+
 Evidence: `docs/evidence/session-17/EDGE_FUNCTION_INVENTORY.json`.
 
 ---
@@ -243,15 +277,52 @@ is still 0/17 — production-with-synthetic-fixtures is a mitigation, not a clos
 
 ---
 
-## 10. Release status
+## 10. Release status and the two owner decisions
 
-**`NOT READY — BLOCKERS REMAIN`.** No push, no deployment, no production content change beyond
-the three explicitly authorized and reversible items: the branch display-name rebrand
-(migration + verified), the re-enable of four safe cron jobs, and the storage-integrity audit
-run (read-only audit writes).
+**Owner decisions recorded on 2026-10-20 (session 17):**
 
-Open: `B-02` (staging — needs an owner decision on cost), `UJ-18` (destructive reset gate),
-`R-10`/`SEC-019` (operator credential/history housekeeping), `AR-03` (leaked-password protection),
-`apps/api` database credential (optional service), the 3 lost prescription images and 3 orphan
-storage objects (owner decision required before any deletion), and the live-site bundle, which
-still predates this session's client fixes.
+1. **`B-02` deviation accepted in writing.** Production with synthetic fixtures is the authorized
+   pre-release environment; no staging isolation is provided. The residual risk is explicit: a bug
+   that writes can still touch real business rows. The destructive reset (`UJ-18`) stays closed.
+2. **Publication of the web bundle authorized.** The built storefront was published to
+   `https://unitedpharmacy.net` (see §11).
+
+**Gate outcome:** Gate 1 (ready for a controlled demo) moves from DENIED to **GRANTED WITH THE
+RECORDED DEVIATION** on row 1.1 (rows 1.2–1.5 verified). Gate 2 (limited pilot) and Gate 3
+(commercial release) remain **DENIED**: `B-04` is narrowed to the `create-order` drift that needs a
+decision plus a regression run, the `AR-*` findings are not owner-signed, 2 journeys are still
+untested (cart UI, payment) and 3 are partial, and the `UJ-18`/`R-10`/`AR-03` items are open.
+
+**Status: `NOT READY FOR COMMERCIAL RELEASE — CONTROLLED DEMO AVAILABLE (with recorded
+deviation)`.**
+
+No force-push, no history rewrite, no unrelated deployment, and no billable resource were used.
+The local branch is 12 commits ahead of `origin/main`; **nothing was pushed** (the standing
+decision is local-only commits until the owner asks for a publication).
+
+---
+
+## 11. Live publication (executed 2026-10-20, owner-authorized)
+
+| Step | Result |
+| :--- | :--- |
+| Backup | previous `index.html` + the live asset manifest saved to a local non-repository folder (`%LOCALAPPDATA%\opencode\release-backups\20261020-213959\`) |
+| Upload | 91 hashed assets (0 failures), `.htaccess`, `_redirects`, `site.webmanifest`, the icon set, `.well-known/assetlinks.json` |
+| Switch | `index.html` uploaded last → new entry chunk `/assets/index-DFKV5iF3.js` |
+| Prune | 300 stale assets of the previous build removed (327 → 91) |
+| HTTP verification | `/` 200 (hcdn) and all 11 referenced chunks 200; `/products`, `/register`, `/login`, unknown route and `/track/<uuid>` all 200 (SPA fallback intact) |
+| Browser verification (desktop 1440x900 and mobile 390x844) | title `Cure Market`; **AI launcher present on both viewports**; one AI turn per viewport returned HTTP 200 with `Fanar-S-1-7B` + `search_catalog` and the reply `The store name is "Cure Market".`; 0 legacy brand strings in the DOM; products and register pages render |
+| Real-user Chrome (manually launched, `navigator.webdriver = false`) | title `Cure Market`, AI launcher present on desktop and mobile |
+
+**Observation (not a regression):** the first document request from a *fresh* browser profile is
+answered by Hostinger with **403 + an interstitial page** ("Checking your browser before accessing.
+Just a moment…"), after which the challenge completes and the same URL returns 200 with the app.
+The same challenge is served for static assets, i.e. it is generated at the hosting edge and not by
+the deployed bundle, and it is reproducible independently of this publication. The operator should
+review the hPanel bot / AI-traffic filter for the domain. Every later navigation in the same
+profile is clean.
+
+Evidence: `docs/evidence/session-17/LIVE_DEPLOYMENT.json`, `LIVE_BROWSER_E2E.json`,
+`LIVE_REAL_USER_CHECK.json`, and the `live-*.png` screenshots.
+Runbook: `docs/HOSTINGER_RELEASE_RUNBOOK.md` (procedure + rollback).
+
