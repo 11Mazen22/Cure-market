@@ -130,6 +130,21 @@
     "cleanup": "the test supplier, invoice, claim, cost record, the +5 stock movement and the audit rows were removed; the product's stock was restored to its pre-test value (20) and verified against products.Stock; stock_movements returned to its original 677 rows"
   },
 
+  "batch_inventory_and_expiry": {
+    "migrations_applied": ["batch_inventory_and_expiry", "fefo_excludes_expired_batches"],
+    "write_paths_live": ["receive_stock_batch","allocate_batches_fefo","write_off_batch","get_expiry_report"],
+    "live_checks": {
+      "receive_stock_batch": { "status": 200, "batches": 3, "note": "LOT-A (10, 2026-11-30), LOT-B (5, 2027-05-31), LOT-EXPIRED (3, 2026-09-01)" },
+      "get_expiry_report": { "status": 200, "expiringSoon": ["LOT-A x10"], "expired": ["LOT-EXPIRED x3"] },
+      "write_off_batch": { "status": 200, "written_off": 3, "stock_after": 35 },
+      "write_off_above_batch": { "status": 400, "error": "write_off_exceeds_batch" },
+      "fefo_first_pass": { "status": 200, "allocated": 12, "plan": "LOT-EXPIRED 3, LOT-A 9", "finding": "the first implementation put the EXPIRED lot first in the fulfilment plan - unacceptable in a pharmacy" },
+      "fefo_after_fix": { "status": 200, "allocated": 12, "plan": "LOT-A 10, LOT-B 2", "quarantined": "expired lots reported separately and excluded from the plan" }
+    },
+    "safety_finding_fixed": "allocate_batches_fefo now excludes already-expired lots from the fulfilment plan and reports them as quarantined, so expired stock can never be planned into a customer order; write_off_batch is the sanctioned way to remove it.",
+    "cleanup": "the test lots, their stock movements, the cost record and the audit rows were deleted; the product's inventory_state.total and products.Stock were restored to 20 (the trigger trg_sync_product_stock keeps the two columns in step), and the stock-movement count returned to its original 677"
+  },
+
   "residue_after_session": {
     "qa_users": 0, "qa_profiles": 0, "product_costs": 0, "expenses": 0, "suppliers": 0, "supplier_invoices": 0,
     "insurance_claims": 0, "cash_shifts": 0, "cash_shift_entries": 0, "ai_tool_audit": 0, "admin_audit_log(qa actors)": 0,

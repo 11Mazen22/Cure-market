@@ -37,9 +37,9 @@ commercial release still `NOT READY`
 1. **Cost master seeding** for the sold products → COGS, gross profit and inventory valuation switch
    from "not available" to real figures (the engine is ready; only the data is missing).
 2. **Purchasing / receiving** and the **insurance claims** workflow are now shipped (pages + audited
-   write paths) — the next slice is **batch inventory, expiry and FEFO** (add `inventory_batches` with
-   lot/expiry, FEFO allocation in the checkout path, and an expiry report feeding the shortage
-   notebook), then a **write-off surface** over `adjust_inventory`.
+   write paths), and the **batch/expiry/FEFO** lot layer is shipped as a preview + report. The next
+   slice is to make the **checkout path itself allocate FEFO** (lot-level reservations instead of
+   product-level ones) and to add a **write-off surface** over `adjust_inventory`.
 3. **Cost master seeding** for the sold products → COGS, gross profit and inventory valuation switch
    from "not available" to real figures (the engine is ready; only the data is missing).
 4. **Inventory adjustments UI** over the existing `adjust_inventory` RPC, with the audit trail surfaced.

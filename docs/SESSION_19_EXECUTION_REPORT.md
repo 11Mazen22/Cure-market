@@ -128,8 +128,27 @@ variance and an independent cross-check against the cash-on-delivery orders reco
   → outstanding 150 · rejection without a reason **blocked** · approval above the claimed amount
   **blocked** · the engine's balance sheet reflected receivables 150 and payables 1,000.
 
-Still not built in this session: **batch inventory, expiry management and FEFO allocation** (stock is
-product-level and `stock_movements` has no lot/expiry columns), and the native-app admin surfaces.
+Still not built in this session: the **checkout path does not yet allocate FEFO** (the plan is a preview
+and a report; `create-order` still reserves product-level stock, and changing that path is a
+production-risk change to the verified checkout flow), the native-app admin surfaces, and a re-test of
+the admin routes that were not exercised here (Orders, Returns, Special Orders — NOT TESTED).
+
+**Batch inventory, expiry and FEFO** (the last ERP slice of this session):
+
+- `inventory_batches` (product, lot code, expiry date, quantity, unit cost, branch, supplier) plus
+  `receive_stock_batch` (receipt into a lot, reusing the idempotent `adjust_inventory` path and
+  optionally setting the unit cost), `write_off_batch` (write-off through the same audited path),
+  `get_expiry_report` (what expires inside the horizon and what has already expired, valued at cost)
+  and `allocate_batches_fefo` (a **read-only** preview of which lots a quantity would consume).
+- New admin page **`/admin/inventory-batches`** (pharmacist+): expiry horizon, expiring and expired
+  lots with their value, one-click write-off, a lot-receipt form, and the FEFO preview.
+- **Safety defect found and fixed while testing:** the first FEFO implementation put an *expired* lot
+  first in the fulfilment plan. Expired lots are now excluded from the plan and reported as
+  **quarantined**, so expired stock can never be planned into a customer order — it can only be
+  written off through `write_off_batch`.
+- Live-verified: three lot receipts 200 · expiry report lists the expiring and expired lots with their
+  value · write-off 200 (stock 38→35) · write-off above the batch quantity **blocked** · FEFO now
+  allocates LOT-A 10 → LOT-B 2 for 12 units and quarantines the expired lot.
 
 ## 5. Workstream 5/6 — UX, tests, release state
 
@@ -154,7 +173,7 @@ that writes and deletes do persist across calls.
 
 | Item | Status |
 | :--- | :--- |
-| Batch inventory, expiry management, FEFO allocation | **not built** (stock is product-level; `stock_movements` has no batch/expiry columns) — the next ERP slice |
+| Batch inventory, expiry management, FEFO allocation | **the lot layer shipped** (`inventory_batches`, lot receipts, expiry report, write-off, FEFO preview) — but the **checkout path still reserves product-level stock**, so FEFO is a preview/report, not yet the allocation the order actually consumes |
 | Shortage notebook (special orders) | the admin page and `special_order_requests` exist but the table holds **0 rows**; the workflow was not exercised in this session (NOT TESTED) |
 | Inventory adjustment UI (write-offs) | `adjust_inventory` RPC exists and is used by `receive_stock`, but **no operator surface** for write-offs |
 | Cost master coverage | 0 of 8,283 products priced — **the operator's first task**, and the only thing standing between "not available" and a real gross margin |
