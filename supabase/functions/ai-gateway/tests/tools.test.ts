@@ -1,6 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { TOOL_REGISTRY, canCallTool, findTool, toolSchemaForModel, toolsForCaller, validateToolArgs } from "../tools.ts";
+import {
+  TOOL_REGISTRY,
+  canCallTool,
+  findTool,
+  toolIsAudited,
+  toolSchemaForModel,
+  toolScope,
+  toolTimeoutMs,
+  toolsForCaller,
+  validateToolArgs,
+} from "../tools.ts";
 import type { CallerContext } from "../types.ts";
 
 const anon: CallerContext = { kind: "anonymous", role: "anonymous", surface: "storefront", identityKey: "h" };
@@ -8,13 +18,32 @@ const customer: CallerContext = { kind: "user", userId: "u1", role: "customer", 
 const pharmacist: CallerContext = { kind: "user", userId: "u2", role: "pharmacist", surface: "admin", identityKey: "h" };
 const manager: CallerContext = { kind: "user", userId: "u3", role: "manager", surface: "admin", identityKey: "h" };
 
-test("every registered tool is read-only in this release", () => {
+test("the registry declares scope, timeout and audit policy for every tool", () => {
   assert.ok(TOOL_REGISTRY.length >= 6);
   for (const tool of TOOL_REGISTRY) {
-    assert.equal(tool.consequential, false, tool.id);
     assert.ok(["public", "authenticated", "staff"].includes(tool.access), tool.id);
+    assert.ok(["public", "caller", "branch", "global"].includes(toolScope(tool)), tool.id);
+    assert.ok(toolTimeoutMs(tool) >= 1000, tool.id);
+    assert.equal(typeof toolIsAudited(tool), "boolean", tool.id);
   }
   assert.equal(findTool("nope"), undefined);
+});
+
+test("mutating tools exist but are gated: they need confirmation and are never offered to the model", () => {
+  const mutating = TOOL_REGISTRY.filter((t) => t.consequential);
+  assert.ok(mutating.length >= 2, "expected at least two confirmation-gated write tools");
+  for (const tool of mutating) {
+    assert.equal(tool.access, "staff", tool.id);
+    assert.equal(toolIsAudited(tool), true, tool.id);
+    assert.ok(!toolsForCaller(manager).some((t) => t.id === tool.id), tool.id);
+    assert.ok(toolsForCaller(manager, { allowMutating: true }).some((t) => t.id === tool.id), tool.id);
+  }
+});
+
+test("read-only tools never claim to be mutating", () => {
+  for (const tool of TOOL_REGISTRY.filter((t) => !t.consequential)) {
+    assert.ok(["public", "authenticated", "staff"].includes(tool.access), tool.id);
+  }
 });
 
 test("access classes gate tools per caller", () => {
@@ -70,7 +99,7 @@ test("integer and boolean schemas reject wrong types", () => {
   assert.equal(validateToolArgs(metrics, { periodDays: 7 }).ok, true);
   assert.equal(validateToolArgs(metrics, { periodDays: "7" }).ok, false);
   assert.equal(validateToolArgs(metrics, { periodDays: 0 }).ok, false);
-  assert.equal(validateToolArgs(metrics, { periodDays: 91 }).ok, false);
+  assert.equal(validateToolArgs(metrics, { periodDays: 366 }).ok, false);
 });
 
 test("non-object arguments are rejected outright", () => {

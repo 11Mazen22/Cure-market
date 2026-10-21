@@ -38,7 +38,7 @@ import { buildGroundingBlock, buildSystemPrompt, trimHistory } from "./prompts.t
 import { createRateLimiter, ruleForCaller } from "./ratelimit.ts";
 import { buildEvent, hashIdentity, newCorrelationId } from "./redact.ts";
 import { executeTool, type SupabaseLike, type ToolResult } from "./tools-handlers.ts";
-import { canCallTool, findTool, toolSchemaForModel, toolsForCaller, validateToolArgs } from "./tools.ts";
+import { canCallTool, findTool, toolIsAudited, toolSchemaForModel, toolScope, toolTimeoutMs, toolsForCaller, validateToolArgs } from "./tools.ts";
 import * as fanar from "./fanar.ts";
 import { FanarProviderError, httpStatusForError, toPublicError } from "./errors.ts";
 import type { CallerContext, CallerRole, Locale, NormalizedChatResponse } from "./types.ts";
@@ -623,9 +623,58 @@ async function handleTool(
   const validation = validateToolArgs(tool, body.args ?? {});
   if (!validation.ok) return errorResponse(cid, 400, "invalid_request", validation.errors.join("; "));
 
-  const result = await executeTool(tool.id, body.args ?? {}, { client, admin: serviceClient(), caller });
+  const result = await executeTool(tool.id, body.args ?? {}, {
+    client,
+    admin: serviceClient(),
+    caller,
+    confirmed: body.confirm === true,
+  });
   bump(usage.toolCalls, tool.id);
-  return jsonResponse(cid, { tool: tool.id, ok: result.ok, data: result.data ?? null, error: result.error ?? null, ms: result.ms, correlationId: cid });
+  return jsonResponse(cid, {
+    tool: tool.id,
+    ok: result.ok,
+    data: result.data ?? null,
+    error: result.error ?? null,
+    ms: result.ms,
+    scope: result.scope ?? null,
+    confirmed: result.confirmed === true,
+    auditId: result.auditId ?? null,
+    correlationId: cid,
+  });
+}
+
+/**
+ * The tool catalogue for the operator surface: every tool this caller may
+ * run, with its schema, data scope, timeout, audit flag and whether it needs
+ * an explicit human confirmation. The admin app renders this list so an
+ * operator can see — before running anything — exactly what the AI may do.
+ */
+async function handleToolCatalogue(
+  cid: string,
+  req: Request,
+): Promise<Response> {
+  const { caller } = await resolveCaller(req, "admin");
+  if (caller.role !== "admin" && caller.role !== "manager") {
+    return errorResponse(cid, 403, "forbidden", "Staff access required.");
+  }
+  const tools = toolsForCaller(caller, { allowMutating: true }).map((tool) => ({
+    id: tool.id,
+    description: tool.description,
+    access: tool.access,
+    scope: toolScope(tool),
+    consequential: tool.consequential,
+    requiresConfirmation: tool.consequential,
+    audited: toolIsAudited(tool),
+    timeoutMs: toolTimeoutMs(tool),
+    returns: tool.returns ?? null,
+    parameters: Object.entries(tool.parameters).map(([name, schema]) => ({
+      name,
+      type: schema.type,
+      required: schema.required === true,
+      description: schema.description,
+    })),
+  }));
+  return jsonResponse(cid, { tools, correlationId: cid });
 }
 
 const MEDIA_STAFF_ONLY = true;
@@ -829,6 +878,8 @@ Deno.serve(async (req: Request) => {
       }
       case "tool":
         return await handleTool(cid, body, req, config);
+      case "tools":
+        return await handleToolCatalogue(cid, req);
       case "media":
         return await handleMedia(cid, body, req, config);
       default:

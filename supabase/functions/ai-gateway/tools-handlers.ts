@@ -1,23 +1,36 @@
 /**
- * ai-gateway — tool handlers.
+ * ai-gateway — tool handlers (session 19: AI Business Operator).
  *
  * Executes the fixed tool registry against Supabase using the CALLER-scoped
- * client wherever the data is caller-owned (orders, prescriptions — RLS does
- * the real enforcement; the explicit user_id filter is defence in depth), and
- * the service client only for reads that are public by design (branch listing)
- * or staff-gated (aggregated metrics — authorization is re-checked in
- * tools.ts / index.ts before this module is reached).
+ * client wherever the data is caller-owned or business-sensitive (orders,
+ * prescriptions, finance, stock) — RLS and the database's own role checks
+ * therefore apply to the CALLER, not to a privileged service identity. The
+ * service client is used only for writing the audit trail.
  *
- * Payload shaping is deliberately narrow: the model gets the few fields a
- * customer-support answer needs, never addresses, phone numbers, file URLs or
- * clinical content.
+ * Guardrails implemented here:
+ *   • every handler runs under a hard timeout (the registry's timeoutMs);
+ *   • every audited tool writes an ai_tool_audit row (actor, tool, action,
+ *     outcome, scope branch, arguments, result summary, duration, whether a
+ *     human confirmation was used);
+ *   • payload shaping is deliberately narrow — the model gets figures and
+ *     identifiers, never addresses, phone numbers, file URLs or clinical
+ *     content;
+ *   • mutating tools refuse to run without an explicit confirmation flag.
  *
  * The Supabase client is structurally typed (Builder) so this module has no
  * runtime imports and stays unit-testable with a mock client.
  */
 
 import type { CallerContext } from "./types.ts";
-import { findTool, validateToolArgs, canCallTool, type ToolDefinition } from "./tools.ts";
+import {
+  findTool,
+  validateToolArgs,
+  canCallTool,
+  toolIsAudited,
+  toolScope,
+  toolTimeoutMs,
+  type ToolDefinition,
+} from "./tools.ts";
 
 /* Structural shape of the supabase-js query builder subset this module uses. */
 type QueryResult = {
@@ -38,6 +51,8 @@ export interface ToolHandlerContext {
   admin: SupabaseLike | null;
   caller: CallerContext;
   now?: () => number;
+  /** True when the caller explicitly confirmed a mutating operation. */
+  confirmed?: boolean;
 }
 
 export interface ToolResult {
@@ -46,6 +61,12 @@ export interface ToolResult {
   data?: unknown;
   error?: string;
   ms: number;
+  /** Audit row id, when the tool is audited and the audit write succeeded. */
+  auditId?: string;
+  /** Effective data scope of the executed tool. */
+  scope?: string;
+  /** True when a human confirmation was used for a mutating tool. */
+  confirmed?: boolean;
 }
 
 const DEFAULT_LIMIT = 5;
@@ -70,8 +91,34 @@ function str(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+function bool(value: unknown): boolean {
+  return value === true;
+}
+
 async function awaitResult(builder: Builder): Promise<QueryResult> {
   return await builder;
+}
+
+/** Runs a handler under a hard timeout so one slow query cannot stall the gateway. */
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timed out after ${timeoutMs}ms`)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+/** Piastres (integer minor units) → EGP with two decimals. */
+function piastresToEgp(value: unknown): number | null {
+  const n = num(value);
+  if (n === null) return null;
+  return Math.round(n) / 100;
 }
 
 // ─── Handlers ────────────────────────────────────────────────────────────────
@@ -222,74 +269,266 @@ const OPEN_STATUSES = ["pending", "pending_payment", "payment_pending", "verific
 const ACTIVE_STATUSES = ["confirmed", "preparing", "ready", "picked_up", "driver_assigned", "driver_accepted", "out_for_delivery", "processing", "shipped"] as const;
 
 /**
- * Staff metrics. Definitions are explicit and returned to the caller so the
- * model can only *explain* the numbers, never re-derive them:
- *   • openOrders: awaiting confirmation/payment
- *   • inProgress: confirmed → out for delivery
- *   • delivered / cancelled (period-scoped)
- *   • revenueDelivered: SUM(total) over delivered orders in the period —
- *     `complete: false` means the row cap (500) was hit and the figure is a
- *     floor, not the exact total.
+ * Operational metrics for staff.
+ *
+ * The figures now come from the authoritative financial engine
+ * (`get_financial_summary`), so the assistant, the dashboard and the reports
+ * can never disagree about what "revenue" is. The engine's own `definitions`
+ * and `data_gaps` travel with the payload: the model may EXPLAIN the numbers
+ * but can never re-derive or invent them.
  */
 export async function handleAdminMetricsSummary(
   args: Record<string, unknown>,
   ctx: ToolHandlerContext,
 ): Promise<ToolResult> {
-  if (!ctx.admin) return fail("admin_metrics_summary", "service client unavailable", 0);
-  const periodDays = Math.min(90, Math.max(1, num(args.periodDays) ?? 7));
-  const since = new Date((ctx.now ?? Date.now)() - periodDays * 86_400_000).toISOString();
-  const admin = ctx.admin;
-
-  async function countFor(statuses: readonly string[]): Promise<number> {
-    let total = 0;
-    for (const status of statuses) {
-      const res = await awaitResult(
-        admin.from("orders").select("id", { count: "exact", head: true }).eq("status", status).gte("created_at", since),
-      );
-      if (!res.error && typeof res.count === "number") total += res.count;
-    }
-    return total;
+  if (ctx.caller.role !== "admin" && ctx.caller.role !== "manager") {
+    return fail("admin_metrics_summary", "forbidden for this caller", 0);
   }
+  const periodDays = Math.min(365, Math.max(1, num(args.periodDays) ?? 7));
+  const branch = str(args.branch).trim() || null;
+  const from = new Date(Date.now() - periodDays * 86_400_000).toISOString().slice(0, 10);
+  const to = new Date().toISOString().slice(0, 10);
 
-  const [openOrders, inProgress, delivered, cancelled] = await Promise.all([
-    countFor(OPEN_STATUSES),
-    countFor(ACTIVE_STATUSES),
-    countFor(["delivered"]),
-    countFor(["cancelled"]),
-  ]);
-
-  const revenueRes = await awaitResult(
-    admin.from("orders").select("total").eq("status", "delivered").gte("created_at", since).limit(500),
+  const res = await awaitResult(
+    ctx.client.rpc("get_financial_summary", { p_from: from, p_to: to, p_branch: branch }),
   );
-  let revenueSum = 0;
-  let revenueComplete = true;
-  if (revenueRes.error) {
-    revenueComplete = false;
-  } else {
-    const rows = Array.isArray(revenueRes.data) ? (revenueRes.data as Record<string, unknown>[]) : [];
-    for (const row of rows) revenueSum += num(row.total) ?? 0;
-    if (rows.length >= 500) revenueComplete = false;
-  }
+  if (res.error) return fail("admin_metrics_summary", res.error.message ?? "metrics unavailable", 0);
+  const summary = (res.data ?? {}) as Record<string, any>;
+  const revenue = (summary.revenue ?? {}) as Record<string, unknown>;
+  const orders = (summary.orders ?? {}) as Record<string, unknown>;
 
   return ok(
     "admin_metrics_summary",
     {
       periodDays,
-      since,
-      openOrders,
-      inProgress,
-      delivered,
-      cancelled,
-      revenueDelivered: Math.round(revenueSum * 100) / 100,
-      revenueComplete,
-      definitions: {
-        openOrders: "pending, pending_payment, payment_pending, verification, payment_approved",
-        inProgress: "confirmed, preparing, ready, picked_up, driver_assigned, driver_accepted, out_for_delivery, processing, shipped",
-        revenueDelivered: "SUM(total) of orders with status=delivered in the period; complete=false means a 500-row cap was reached (figure is a floor)",
-      },
+      window: summary.window ?? { from, to, branch },
+      openOrders: num(orders.placed) ?? 0,
+      inProgress: num(orders.in_pipeline) ?? 0,
+      delivered: num(orders.delivered) ?? 0,
+      cancelled: num(orders.cancelled) ?? 0,
+      revenueDelivered: num(revenue.realized_revenue) ?? 0,
+      pipelineValue: num(revenue.pipeline_value) ?? 0,
+      bookedOrderValue: num(revenue.booked_order_value) ?? 0,
+      cancelledValue: num(revenue.cancelled_value) ?? 0,
+      refundsPending: num(revenue.refunds_pending) ?? 0,
+      revenueComplete: true,
+      dataGaps: summary.data_gaps ?? [],
+      definitions: summary.definitions ?? {},
     },
     0,
   );
+}
+
+/** The authoritative financial engine, straight through the caller's session. */
+export async function handleGetFinancialSummary(
+  args: Record<string, unknown>,
+  ctx: ToolHandlerContext,
+): Promise<ToolResult> {
+  if (ctx.caller.role !== "admin" && ctx.caller.role !== "manager") {
+    return fail("get_financial_summary", "forbidden for this caller", 0);
+  }
+  const from = str(args.from).trim() || null;
+  const to = str(args.to).trim() || null;
+  const branch = str(args.branch).trim() || null;
+  const res = await awaitResult(
+    ctx.client.rpc("get_financial_summary", { p_from: from, p_to: to, p_branch: branch }),
+  );
+  if (res.error) return fail("get_financial_summary", res.error.message ?? "summary unavailable", 0);
+  return ok("get_financial_summary", res.data ?? null, 0);
+}
+
+export async function handleGetFinancialDataGaps(
+  args: Record<string, unknown>,
+  ctx: ToolHandlerContext,
+): Promise<ToolResult> {
+  if (ctx.caller.role !== "admin" && ctx.caller.role !== "manager") {
+    return fail("get_financial_data_gaps", "forbidden for this caller", 0);
+  }
+  const from = str(args.from).trim() || null;
+  const to = str(args.to).trim() || null;
+  const branch = str(args.branch).trim() || null;
+  const res = await awaitResult(
+    ctx.client.rpc("get_financial_data_gaps", { p_from: from, p_to: to, p_branch: branch }),
+  );
+  if (res.error) return fail("get_financial_data_gaps", res.error.message ?? "gaps unavailable", 0);
+  const gaps = Array.isArray(res.data) ? res.data : [];
+  return ok(
+    "get_financial_data_gaps",
+    {
+      count: gaps.length,
+      gaps: gaps.map((g: any) => ({
+        code: str(g.code),
+        severity: str(g.severity),
+        message: str(g.message),
+        affectedRecords: num(g.affected_records) ?? 0,
+        remedy: str(g.remedy),
+      })),
+    },
+    0,
+  );
+}
+
+export async function handleAnalyzeSalesMix(
+  args: Record<string, unknown>,
+  ctx: ToolHandlerContext,
+): Promise<ToolResult> {
+  if (ctx.caller.role !== "admin" && ctx.caller.role !== "manager") {
+    return fail("analyze_sales_mix", "forbidden for this caller", 0);
+  }
+  const from = str(args.from).trim() || null;
+  const to = str(args.to).trim() || null;
+  const branch = str(args.branch).trim() || null;
+  const limit = Math.min(25, Math.max(1, num(args.limit) ?? 10));
+  const res = await awaitResult(
+    ctx.client.rpc("get_sales_mix", { p_from: from, p_to: to, p_branch: branch, p_limit: limit }),
+  );
+  if (res.error) return fail("analyze_sales_mix", res.error.message ?? "sales mix unavailable", 0);
+  const payload = (res.data ?? {}) as Record<string, any>;
+  return ok(
+    "analyze_sales_mix",
+    {
+      window: payload.window ?? null,
+      products: Array.isArray(payload.products) ? payload.products : [],
+      definitions: payload.definitions ?? {},
+    },
+    0,
+  );
+}
+
+export async function handleInvestigateStock(
+  args: Record<string, unknown>,
+  ctx: ToolHandlerContext,
+): Promise<ToolResult> {
+  if (ctx.caller.kind !== "user" || !ctx.caller.userId) {
+    return fail("investigate_stock", "authentication required", 0);
+  }
+  if (ctx.caller.role !== "admin" && ctx.caller.role !== "manager" && ctx.caller.role !== "pharmacist") {
+    return fail("investigate_stock", "forbidden for this caller", 0);
+  }
+  const productId = str(args.productId).trim();
+  const days = Math.min(365, Math.max(1, num(args.days) ?? 30));
+  const res = await awaitResult(
+    ctx.client.rpc("get_stock_investigation", { p_product_id: productId, p_days: days }),
+  );
+  if (res.error) return fail("investigate_stock", res.error.message ?? "stock investigation failed", 0);
+  return ok("investigate_stock", res.data ?? null, 0);
+}
+
+export async function handleGetCashShiftReport(
+  args: Record<string, unknown>,
+  ctx: ToolHandlerContext,
+): Promise<ToolResult> {
+  if (ctx.caller.role !== "admin" && ctx.caller.role !== "manager" && ctx.caller.role !== "pharmacist") {
+    return fail("get_cash_shift_report", "forbidden for this caller", 0);
+  }
+  const shiftId = str(args.shiftId).trim();
+  const res = await awaitResult(ctx.client.rpc("get_cash_shift_report", { p_shift_id: shiftId }));
+  if (res.error) return fail("get_cash_shift_report", res.error.message ?? "shift report failed", 0);
+  return ok("get_cash_shift_report", res.data ?? null, 0);
+}
+
+/** Mutating: records one operating expense. Requires explicit confirmation. */
+export async function handleRecordExpense(
+  args: Record<string, unknown>,
+  ctx: ToolHandlerContext,
+): Promise<ToolResult> {
+  if (ctx.caller.role !== "admin" && ctx.caller.role !== "manager") {
+    return fail("record_expense", "forbidden for this caller", 0);
+  }
+  if (ctx.confirmed !== true) {
+    return fail("record_expense", "confirmation required before writing to the books", 0);
+  }
+  const category = str(args.category).trim();
+  const amount = piastresToEgp(args.amount);
+  if (!category) return fail("record_expense", "category is required", 0);
+  if (amount === null || amount <= 0) return fail("record_expense", "amount must be positive", 0);
+  const incurredOn = str(args.incurredOn).trim() || new Date().toISOString().slice(0, 10);
+
+  const res = await awaitResult(
+    ctx.client.rpc("record_expense", {
+      p_category: category,
+      p_amount: amount,
+      p_incurred_on: incurredOn,
+      p_branch_id: null,
+      p_vendor: null,
+      p_reference: null,
+      p_note: str(args.note).trim() || null,
+    }),
+  );
+  if (res.error) return fail("record_expense", res.error.message ?? "expense not recorded", 0);
+  return ok("record_expense", { id: str(res.data), category, amount, incurredOn }, 0);
+}
+
+/** Mutating: sets the effective unit cost of a product. Requires confirmation. */
+export async function handleSetProductCost(
+  args: Record<string, unknown>,
+  ctx: ToolHandlerContext,
+): Promise<ToolResult> {
+  if (ctx.caller.role !== "admin" && ctx.caller.role !== "manager") {
+    return fail("set_product_cost", "forbidden for this caller", 0);
+  }
+  if (ctx.confirmed !== true) {
+    return fail("set_product_cost", "confirmation required before changing the cost master", 0);
+  }
+  const productId = str(args.productId).trim();
+  const amount = piastresToEgp(args.amount);
+  if (!productId) return fail("set_product_cost", "productId is required", 0);
+  if (amount === null || amount < 0) return fail("set_product_cost", "amount must not be negative", 0);
+  const effectiveFrom = str(args.effectiveFrom).trim() || new Date().toISOString().slice(0, 10);
+
+  const res = await awaitResult(
+    ctx.client.rpc("set_product_cost", {
+      p_product_id: productId,
+      p_unit_cost: amount,
+      p_effective_from: effectiveFrom,
+      p_source: "ai-operator",
+      p_note: str(args.note).trim() || null,
+    }),
+  );
+  if (res.error) return fail("set_product_cost", res.error.message ?? "cost not recorded", 0);
+  return ok("set_product_cost", { id: str(res.data), productId, unitCost: amount, effectiveFrom }, 0);
+}
+
+// ─── Audit trail ─────────────────────────────────────────────────────────────
+
+/**
+ * Writes one audit row for an executed tool. Never throws: an audit write
+ * failure is reported in the result but must not mask the tool outcome.
+ */
+async function writeToolAudit(
+  tool: ToolDefinition,
+  ctx: ToolHandlerContext,
+  outcome: "ok" | "error",
+  args: Record<string, unknown>,
+  result: ToolResult,
+  scopeBranch: string | null,
+): Promise<string | undefined> {
+  if (!ctx.admin || !toolIsAudited(tool)) return undefined;
+  try {
+    const res = await awaitResult(
+      ctx.admin.from("ai_tool_audit").insert({
+        actor_id: ctx.caller.userId ?? null,
+        tool: tool.id,
+        action: tool.consequential ? "mutate" : "read",
+        outcome,
+        scope_branch: scopeBranch,
+        arguments: args as unknown as Record<string, unknown>,
+        result_summary: {
+          ok: result.ok,
+          error: result.error ?? null,
+          ms: result.ms,
+        },
+        duration_ms: result.ms,
+        confirmation_used: ctx.confirmed === true,
+      }).select("id"),
+    );
+    if (res.error) return undefined;
+    const rows = Array.isArray(res.data) ? (res.data as Record<string, unknown>[]) : [];
+    const id = rows[0]?.id;
+    return typeof id === "string" ? id : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 // ─── Dispatch ────────────────────────────────────────────────────────────────
@@ -310,19 +549,36 @@ export async function executeTool(
   if (!validation.ok) return fail(id, validation.errors.join("; "), elapsed());
 
   const args = (rawArgs ?? {}) as Record<string, unknown>;
+  const timeoutMs = toolTimeoutMs(tool);
+  const scope = toolScope(tool);
+  const scopeBranch = str(args.branch).trim() || null;
+
+  let result: ToolResult;
   try {
-    let result: ToolResult;
-    switch (tool.id) {
-      case "search_catalog": result = await handleSearchCatalog(args, ctx); break;
-      case "get_product": result = await handleGetProduct(args, ctx); break;
-      case "list_branches": result = await handleListBranches(ctx); break;
-      case "get_order_status": result = await handleGetOrderStatus(args, ctx); break;
-      case "get_prescription_status": result = await handleGetPrescriptionStatus(ctx); break;
-      case "admin_metrics_summary": result = await handleAdminMetricsSummary(args, ctx); break;
-      default: return fail(id, "tool not implemented", elapsed());
-    }
-    return { ...result, ms: elapsed() };
+    const run = async (): Promise<ToolResult> => {
+      switch (tool.id) {
+        case "search_catalog": return handleSearchCatalog(args, ctx);
+        case "get_product": return handleGetProduct(args, ctx);
+        case "list_branches": return handleListBranches(ctx);
+        case "get_order_status": return handleGetOrderStatus(args, ctx);
+        case "get_prescription_status": return handleGetPrescriptionStatus(ctx);
+        case "admin_metrics_summary": return handleAdminMetricsSummary(args, ctx);
+        case "get_financial_summary": return handleGetFinancialSummary(args, ctx);
+        case "get_financial_data_gaps": return handleGetFinancialDataGaps(args, ctx);
+        case "analyze_sales_mix": return handleAnalyzeSalesMix(args, ctx);
+        case "investigate_stock": return handleInvestigateStock(args, ctx);
+        case "get_cash_shift_report": return handleGetCashShiftReport(args, ctx);
+        case "record_expense": return handleRecordExpense(args, ctx);
+        case "set_product_cost": return handleSetProductCost(args, ctx);
+        default: return fail(id, "tool not implemented", 0);
+      }
+    };
+    result = await withTimeout(run(), timeoutMs, tool.id);
   } catch (error) {
-    return fail(id, error instanceof Error ? error.message : "tool execution failed", elapsed());
+    result = fail(id, error instanceof Error ? error.message : "tool execution failed", elapsed());
   }
+
+  const finished: ToolResult = { ...result, ms: elapsed(), scope, confirmed: ctx.confirmed === true };
+  const auditId = await writeToolAudit(tool, ctx, finished.ok ? "ok" : "error", args, finished, scopeBranch);
+  return auditId ? { ...finished, auditId } : finished;
 }

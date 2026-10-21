@@ -32,6 +32,30 @@ ordered without an approved prescription; an owner decision plus a regression ru
 release `NOT READY`.** No push (local branch is 12 commits ahead of `origin/main`), no force-push, no
 billable resource. Evidence: `SESSION_17_EXECUTION_REPORT.md`, `docs/evidence/session-17/`.
 
+**Session 19 (2026-10-21) headline:** the admin panel had **no financial engine** — its only money source,
+`get_orders_dashboard()`, summed every order ever placed (cancelled included) and leaked the totals to
+pharmacists: **4,285.41 EGP shown against a true realized revenue of 466.00 (8.2x overstated)**. This
+session built the authoritative engine in the database (8 migrations, 13 functions, 8 tables:
+`get_financial_summary` / `get_financial_data_gaps` / `get_financial_series` / `order_lines_reconstructed` /
+`set_product_cost` / `record_expense` / cash-shift lifecycle / `get_sales_mix` /
+`get_stock_investigation`), rewired the dashboard onto it (and closed the pharmacist money leak),
+shipped a **new `/admin/finance` cockpit** (realized revenue, pipeline, booked, cancelled, pending
+refunds, cost master, expenses, cashier shift) with the engine's own **data-gap list always visible** —
+a missing cost master yields `cogs = null`, never a fabricated zero — and turned the **AI gateway into
+an audited operator**: 13 typed tools with per-tool data scope, timeout, audit flag and confirmation
+gate, every execution written to `ai_tool_audit`, mutating tools refused with `409
+confirmation_required` without an explicit confirmation, and `admin_metrics_summary` re-pointed at the
+engine so the assistant and the dashboard can no longer disagree. Live-verified against production
+data: 466.00 realized / 2,918.91 booked / 2,452.91 pipeline / 1,366.50 cancelled / 293.00 pending
+refunds; cash shift reconciled to variance 0; pharmacist 403 on money; customer 403 on staff tools.
+**Data-integrity finding reported, not papered over:** 3 of 4 delivered orders carry duplicated
+per-unit item rows whose sum is 4–5x the billed subtotal, and **no cost data exists at all** (0 of
+8,283 products priced) — so gross profit is honestly "not available" until the cost master is seeded.
+New `scripts/qa/serve-files.mjs` deployment bridge makes edge-function deployments byte-exact (all 12
+deployed functions verified identical to the repository). Battery green (lint + 149 tests: ai-gateway
+123, shopper-web 21, domain 15). Evidence: `SESSION_19_EXECUTION_REPORT.md`,
+`docs/evidence/session-19/`.
+
 **Session 18 (2026-10-21) headline:** the session-17 §1a finding is **resolved end-to-end** — the
 repository variant of `create-order` was already live as v24 (deployed by the interrupted earlier
 session-18 run); this session completed the interrupted live regression with fully synthetic fixtures

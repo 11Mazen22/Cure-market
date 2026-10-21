@@ -1,0 +1,123 @@
+{
+  "captured_at": "2026-10-21T11:30:00Z",
+  "session": 19,
+  "scope": "Workstream 2 (financial engine) + Workstream 4 (AI Business Operator) — live verification against production project gntpxffonjvnvadjclpl",
+  "method": "synthetic, tag-prefixed fixtures only (s19*); every fixture deleted afterwards and verified from a SEPARATE session (same-block verification proved unreliable — see operational_note)",
+
+  "financial_engine": {
+    "migrations_applied": [
+      "20261021110237 financial_engine_core_a_costs_expenses",
+      "20261021110337 financial_engine_core_b_suppliers_claims",
+      "20261021110347 financial_engine_core_c_shifts_rls",
+      "20261021110402 financial_engine_core_d_functions",
+      "20261021110421 financial_engine_core_e_summary_writes",
+      "20261021110606 financial_engine_erp_ops_and_dashboard",
+      "20261021110622 financial_engine_dashboard_rewire",
+      "20261021111514 ai_operator_read_models"
+    ],
+    "functions_live": ["get_financial_summary","get_financial_series","get_financial_data_gaps","set_product_cost","record_expense","open_cash_shift","post_cash_entry","close_cash_shift","get_cash_shift_report","get_sales_mix","get_stock_investigation","order_lines_reconstructed","try_uuid"],
+    "tables_live": ["product_costs","expenses","suppliers","supplier_invoices","insurance_claims","cash_shifts","cash_shift_entries","ai_tool_audit"],
+
+    "legacy_dashboard_audit": {
+      "function": "public.get_orders_dashboard()",
+      "old_total_sales": "SUM(orders.total) over ALL orders — cancelled included",
+      "old_value_production": 4285.41,
+      "new_value_production": 466.0,
+      "overstatement_factor": 8.2,
+      "other_defects": ["4 refunds ignored", "no branch scope", "all-time total shown beside a 30-day chart", "money totals returned to the pharmacist role"],
+      "rollback_artifact": "docs/evidence/session-19/ROLLBACK_get_orders_dashboard.sql"
+    },
+
+    "live_summary_full_history": {
+      "window": "2026-01-01 .. 2026-12-31",
+      "orders": { "placed": 22, "delivered": 4, "cancelled": 8, "in_pipeline": 18, "without_branch": 2, "average_order_value": 116.5 },
+      "revenue": { "realized_revenue": 466, "net_revenue": 466, "product_revenue": 391, "shipping_collected": 75, "tax_collected": 0, "discounts_granted": 0, "refunds_settled": 0, "refunds_pending": 293, "booked_order_value": 2918.91, "pipeline_value": 2452.91, "cancelled_value": 1366.5 },
+      "profit": { "cogs": null, "cogs_available": false, "cogs_lines_costed": 0, "cogs_lines_uncosted": 4, "gross_profit": null, "gross_margin_pct": null, "operating_expenses": null, "expenses_recorded": false, "contribution_after_expenses": null },
+      "balance_sheet": { "inventory_valuation": null, "supplier_payables_outstanding": 0, "insurance_receivables_outstanding": 0, "cash_net": null },
+      "data_gaps": ["no_product_costs(high)","no_expense_records(medium)","pending_refunds_not_settled(medium,4)","order_item_lines_do_not_reconcile(medium,2)","orders_without_branch(low,2)","product_stock_column_divergence(low,6)","no_insurance_claims(info)","no_supplier_invoices(info)"]
+    },
+
+    "write_path_regression": {
+      "set_product_cost": { "status": 200, "audit": "admin_audit_log financial.set_product_cost", "duplicate_window": "rejected with the unique-constraint error (a same-day window cannot be opened twice)" },
+      "after_costs": { "cogs": 1100, "cogs_available": true, "gross_profit": -634, "gap_removed": "no_product_costs disappeared" },
+      "record_expense": { "status": 200, "audit": "admin_audit_log financial.record_expense", "after": { "expenses_recorded": true, "operating_expenses": 500, "contribution_after_expenses": -1134, "gap_removed": "no_expense_records disappeared" } },
+      "cleanup": "all synthetic cost rows, the expense and the audit rows deleted; engine returned to cogs_available=false / expenses_recorded=false"
+    },
+
+    "cash_shift_lifecycle": {
+      "open": 200, "post_entry_sale_100": 200, "post_entry_payout_20": 200, "close_counted_80": 200,
+      "reconciliation": { "opening_cash": 0, "cash_sales": 100, "cash_payouts": 20, "expected_cash": 80, "counted_cash": 80, "variance": 0, "reconciled": true, "system_cod_total_in_window": 0 },
+      "cleanup": "shift, entries and audit rows deleted"
+    },
+
+    "role_enforcement": {
+      "manager": { "get_financial_summary": 200, "get_orders_dashboard": 200, "total_sales": 140, "revenue_visible": true },
+      "pharmacist": { "get_orders_dashboard": 200, "total_sales": null, "revenue_visible": false, "get_financial_summary": "403 insufficient_privilege" },
+      "anonymous": { "get_financial_summary": 401 }
+    }
+  },
+
+  "data_integrity_findings": {
+    "order_item_lines_do_not_reconcile": {
+      "severity": "medium",
+      "detail": "3 of the 4 delivered orders carry duplicated per-unit item rows: sum(order_items.line_total) is 4-5x the billed orders.subtotal (e.g. order 442b2fc6: 5 rows x 242.50 = 1,212.50 against a billed subtotal of 242.50).",
+      "handling": "the engine bills from `orders` (the billing record) and de-duplicates item rows through order_lines_reconstructed() before any COGS maths; the divergence is reported as a data gap instead of being silently absorbed.",
+      "not_fixed_here": "the underlying order records still need correction by an operator (or a decision that the rows are genuine separate units and the order was under-billed)."
+    },
+    "no_cost_records": { "severity": "high", "detail": "0 of 8,283 active products has a unit cost; 0 order_items snapshots and 0 stock_movements metadata carry cost information. COGS, gross profit and inventory valuation are therefore NOT computable from the existing data — reported as null, never estimated." },
+    "no_expense_records": { "severity": "medium", "detail": "the expenses ledger was empty; operating expenses are reported as null (not zero) until something is actually recorded." },
+    "pending_refunds": { "severity": "medium", "detail": "4 refunds totalling 293.00 EGP are still in status 'pending'; they are a contingency and are not netted off revenue." },
+    "no_insurance_or_supplier_records": { "severity": "info", "detail": "0 insurance claims and 0 supplier invoices exist; the tables and their RPCs are live and the engine reports those balances as zero-by-absence, explicitly labelled." },
+    "stock_column_divergence": { "severity": "low", "detail": "6 products have products.Stock different from the authoritative inventory_state.total." }
+  },
+
+  "ai_business_operator": {
+    "gateway": { "slug": "ai-gateway", "version": 4, "files_byte_identical_to_repo": 12 },
+    "tools_registered": 13,
+    "catalogue": [
+      "search_catalog[public]", "get_product[public]", "list_branches[global]", "get_order_status[caller]", "get_prescription_status[caller]",
+      "admin_metrics_summary[global,audit]", "get_financial_summary[branch,audit]", "get_financial_data_gaps[branch,audit]",
+      "analyze_sales_mix[branch,audit]", "investigate_stock[branch,audit]", "get_cash_shift_report[branch,audit]",
+      "record_expense[branch,confirm,audit]", "set_product_cost[branch,confirm,audit]"
+    ],
+    "live_checks": {
+      "tool_catalogue": { "status": 200, "tools": 13 },
+      "get_financial_summary": { "status": 200, "ok": true, "realized_revenue": 466, "data_gaps": 8, "scope": "branch", "ms": 757 },
+      "record_expense_without_confirmation": { "status": 409, "code": "confirmation_required" },
+      "record_expense_with_confirmation": { "status": 200, "ok": true, "amount_written": 100, "piastres_converted": true, "confirmed": true },
+      "analyze_sales_mix": { "status": 200, "products": 3, "note": "unitCost and grossProfit are null because no cost record exists — the model receives the truth, not an estimate" },
+      "get_financial_data_gaps": { "status": 200, "gaps": 5 },
+      "customer_calling_a_staff_tool": { "status": 403, "code": "forbidden" }
+    },
+    "audit_rows_written": [
+      { "tool": "get_financial_summary", "action": "read", "outcome": "ok", "confirmation_used": false },
+      { "tool": "record_expense", "action": "mutate", "outcome": "ok", "confirmation_used": true },
+      { "tool": "analyze_sales_mix", "action": "read", "outcome": "ok", "confirmation_used": false },
+      { "tool": "get_financial_data_gaps", "action": "read", "outcome": "ok", "confirmation_used": false }
+    ],
+    "guardrails": [
+      "typed registry with explicit parameter schemas and strict argument validation (unknown keys rejected)",
+      "per-tool access class (public / authenticated / staff) and data scope (public / caller / branch / global)",
+      "per-tool hard timeout (8-15s) enforced around every handler",
+      "every staff tool writes an ai_tool_audit row (actor, tool, action, outcome, scope branch, arguments, result summary, duration, confirmation flag)",
+      "mutating tools are never offered to the model and refuse to run without an explicit confirmation (HTTP 409 confirmation_required)",
+      "the AI reads through the CALLER's session, so RLS and the database role checks apply to the operator, not to a service identity"
+    ],
+    "cleanup": "all ai_tool_audit rows, the test expense, the admin audit rows and the synthetic users deleted; verified zero"
+  },
+
+  "residue_after_session": {
+    "qa_users": 0, "qa_profiles": 0, "product_costs": 0, "expenses": 0, "suppliers": 0, "supplier_invoices": 0,
+    "insurance_claims": 0, "cash_shifts": 0, "cash_shift_entries": 0, "ai_tool_audit": 0, "admin_audit_log(qa actors)": 0,
+    "qa_products": 0, "qa_prescriptions": 0, "qa_orders": 0, "probe_table": 0,
+    "storage_note": "one prescription image named 'qa-opening-2.jpg' (2026-10-04) IS referenced by a prescription row and was deliberately kept; the orphan check refused to delete it.",
+    "business_data_intact": { "orders": 30, "order_items": 81, "active_products": 8283, "stock_movements": 677, "refunds": 4, "prescriptions": 7 }
+  },
+
+  "operational_note": "Verifying a cleanup inside the same execute call as the DELETE can read a stale snapshot and wrongly report the row as still present (observed twice in this session). The procedure that works: run the DELETE alone, then verify in a separate call. A write-probe table proved that execute_sql writes and deletes do persist across calls.",
+
+  "drift": {
+    "method": "normalized (CRLF->LF) FNV-1a of every deployed bundle file against the repository file, read through the local deployment bridge",
+    "result": "12 of 12 deployed functions byte-identical: ai-gateway v4, create-order v24, delete-own-account v1, sms-campaign-worker v11, cancel-order v11, process-return v12, track-order v17, validate-coupon v9, admin-privileged-actions v11, driver-location v14, generate-embeddings v15, search-intelligence v8"
+  }
+}

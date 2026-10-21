@@ -280,6 +280,70 @@ export function fetchAiUsage(): Promise<AiUsageResponse> {
   return invokeGateway<AiUsageResponse>({ action: "usage" });
 }
 
+// ─── AI Business Operator (session 19) ────────────────────────────────────────
+// The operator may inspect the tool catalogue, run a read tool directly, and
+// — only after an explicit confirmation — run a mutating tool. The gateway
+// re-checks every rule server-side; the UI only mirrors what the gateway
+// reports (scope, audit id, duration, affected records).
+
+export interface AiToolParameter {
+  name: string;
+  type: string;
+  required: boolean;
+  description: string;
+}
+
+export interface AiToolDescriptor {
+  id: string;
+  description: string;
+  access: "public" | "authenticated" | "staff";
+  scope: "public" | "caller" | "branch" | "global";
+  consequential: boolean;
+  requiresConfirmation: boolean;
+  audited: boolean;
+  timeoutMs: number;
+  returns: string | null;
+  parameters: AiToolParameter[];
+}
+
+export interface AiToolCatalogueResponse {
+  tools: AiToolDescriptor[];
+  correlationId?: string;
+}
+
+export interface AiToolRunResponse {
+  tool: string;
+  ok: boolean;
+  data: unknown;
+  error: string | null;
+  ms: number;
+  scope: string | null;
+  confirmed: boolean;
+  auditId: string | null;
+  correlationId?: string;
+}
+
+/** The catalogue of tools this staff account may run, with their guardrails. */
+export function fetchAiToolCatalogue(): Promise<AiToolCatalogueResponse> {
+  return invokeGateway<AiToolCatalogueResponse>({ action: "tools" });
+}
+
+/**
+ * Run one tool. `confirm` must be true for mutating tools — the gateway
+ * refuses the call with `confirmation_required` otherwise, and writes an
+ * audit row for every execution.
+ */
+export function runAiTool(
+  tool: string,
+  args: Record<string, unknown>,
+  options?: { confirm?: boolean },
+): Promise<AiToolRunResponse> {
+  return invokeGateway<AiToolRunResponse>(
+    { action: "tool", tool, args, confirm: options?.confirm === true },
+    30_000,
+  );
+}
+
 // ─── Localized error copy for UI surfaces ─────────────────────────────────────
 
 export function describeAiError(error: unknown, locale: AiLocale): string {

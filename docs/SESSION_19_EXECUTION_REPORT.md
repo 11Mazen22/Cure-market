@@ -1,0 +1,145 @@
+# SESSION 19 EXECUTION REPORT
+
+**Date:** 2026-10-21
+**Workspace:** `I:\White-template-Implementation-Isolated` (branch `main`, session-18 commit `9c558da` verified present)
+**Production project:** `gntpxffonjvnvadjclpl` · **Live site:** `https://unitedpharmacy.net`
+**Mission:** master prompt Workstreams 2 (financial engine), 4 (AI Business Operator), 3 (ERP operations), 1 (admin inventory), 5–7.
+
+**Overall outcome:** the admin panel had **no financial engine at all** — its single money source,
+`get_orders_dashboard()`, summed every order ever placed (cancelled included) and leaked the totals to
+pharmacists. This session built the authoritative engine in the database, wired the admin panel and the
+AI assistant to it, shipped a cashier-shift lifecycle, and turned the AI gateway into an audited
+operator with confirmation-gated write tools. **The dashboard's headline revenue figure was wrong by
+8.2x** and is now correct.
+
+---
+
+## 1. Workstream 1 — admin inventory (findings, not a plan)
+
+| Admin route | Backend | Money/role notes | Status after this session |
+| :--- | :--- | :--- | :--- |
+| `/admin` | `get_orders_dashboard` RPC | **revenue was wrong (cancelled counted)**; totals leaked to pharmacists | **rewritten on the engine** |
+| `/admin/orders` | `admin_transition_order`, `execute_order_cancellation` | manager+ | unchanged (not re-tested this session — NOT TESTED) |
+| `/admin/special-orders` | `special_order_requests` | shortage notebook; **0 rows in production** | unchanged |
+| `/admin/returns` | `request_return`, `get_return_eligibility` | **0 return_requests in production**; 4 pending refunds live | unchanged (NOT TESTED) |
+| `/admin/products`, `/admin/products/fast-entry` | products table + `search_effective_products` | `products.Stock` diverges from `inventory_state.total` for 6 products | unchanged (data gap reported) |
+| `/admin/branches` | `branch_inventory_summary` | admin only | unchanged |
+| `/admin/promotions` | `admin_save_promotion`, conflict detection | manager+ | unchanged |
+| `/admin/prescriptions` | `review_prescription` | pharmacist+ | unchanged (session-18 verified) |
+| `/admin/users`, `/admin/staff`, `/admin/audit` | profiles + `admin_audit_log` | admin only | unchanged |
+| `/admin/notifications` | `enqueue_notification` | manager+ | unchanged (broadcast risk — not exercised) |
+| `/admin/ai` | `ai-gateway` | manager+ | **extended with the AI operator panel** |
+| **`/admin/finance`** | **new** — `get_financial_summary` + cost/expense/shift RPCs | **manager+; money hidden from pharmacists** | **new in this session** |
+
+Not built in this session (honest status): purchasing/receiving UI, insurance-claims UI, supplier
+portal UI, batch/expiry management, the native-app admin surfaces.
+
+## 2. Workstream 2 — the actual financial engine
+
+**Root cause found:** `get_orders_dashboard()` computed `total_sales = SUM(orders.total)` over **all**
+orders. In production that is **4,285.41 EGP against a true realized revenue of 466.00** — the eight
+cancelled orders (1,366.50) counted as sales, the four refunds were ignored, there was no branch
+scope, and an all-time total sat next to a 30-day chart. Pharmacists received the money totals too.
+
+**Built (8 migrations, 13 functions, 8 tables):**
+
+- `get_financial_summary(from, to, branch)` — the authoritative figure set: realized revenue (delivered
+  only), net revenue, product revenue, shipping, tax, discounts, settled/pending refunds, booked order
+  value, pipeline value, cancelled value, AOV, order counts, status breakdown, daily series, balance
+  sheet (inventory valuation, payables, receivables, cash) **and the definition of every figure**.
+- `get_financial_data_gaps()` — what the books are still missing, with severity, affected-record counts
+  and a remedy.
+- `get_financial_series()`, `order_lines_reconstructed()` (de-duplicates the per-unit item rows),
+  `get_sales_mix()`, `get_stock_investigation()`.
+- Audited write paths: `set_product_cost()`, `record_expense()` (both write `admin_audit_log`).
+- Cash-shift lifecycle: `open_cash_shift()`, `post_cash_entry()`, `close_cash_shift()`,
+  `get_cash_shift_report()`.
+
+**Honesty rules enforced (and regression-tested):** a missing cost master produces `cogs = null` +
+a `no_product_costs` gap — never zero, never an estimate; an empty expense ledger produces
+`operating_expenses = null` + `no_expense_records`; pending refunds are a contingency and are never
+netted off revenue; `orders` (the billing record) is the source for money while `order_items` is
+de-duplicated first.
+
+**Live verification (production data, synthetic writes only):** realized revenue 466.00 / booked
+2,918.91 / pipeline 2,452.91 / cancelled 1,366.50 / pending refunds 293.00; after a test cost the
+engine computed COGS 1,100 and gross profit −634 and the `no_product_costs` gap disappeared; after a
+test expense `expenses_recorded` turned true and `no_expense_records` disappeared; shift
+open→2 entries→close reconciled to **variance 0**; pharmacist → 403 on the engine and
+`revenue_visible:false` on the dashboard; anonymous → 401.
+
+**Data-integrity finding (reported, not invented around):** 3 of the 4 delivered orders carry
+duplicated per-unit item rows — `sum(order_items.line_total)` is 4–5× the billed `orders.subtotal`
+(order `442b2fc6`: 5 rows × 242.50 = 1,212.50 vs a billed 242.50). The engine bills from `orders` and
+de-duplicates the rows, and reports the divergence as a data gap; **the underlying order records still
+need an operator decision** (duplicate rows vs. an under-billed order).
+
+**No historical cost data exists** — 0 of 8,283 products has a cost, 0 item snapshots and 0 stock
+movements carry cost metadata — so COGS, gross profit and inventory valuation are honestly
+"not available" until a cost master is recorded, and the cockpit says exactly that.
+
+## 3. Workstream 4 — the AI Business Operator
+
+The gateway already had 6 read-only tools. It now has **13 typed tools** with per-tool data scope,
+timeout, audit flag and confirmation requirement:
+
+`search_catalog` · `get_product` · `list_branches` · `get_order_status` · `get_prescription_status` ·
+`admin_metrics_summary` · **`get_financial_summary`** · **`get_financial_data_gaps`** ·
+**`analyze_sales_mix`** · **`investigate_stock`** · **`get_cash_shift_report`** ·
+**`record_expense`** (mutating) · **`set_product_cost`** (mutating)
+
+Guardrails implemented and live-verified: strict argument schemas (unknown keys rejected); the AI
+reads through the **caller's** session, so RLS and the database's role checks apply to the operator and
+never to a service identity; a hard timeout per tool; an `ai_tool_audit` row per execution (actor,
+tool, action, outcome, scope branch, arguments, result summary, duration, confirmation flag);
+mutating tools are never offered to the model and return `409 confirmation_required` without an
+explicit confirmation; `admin_metrics_summary` was rewired onto the engine so the assistant and the
+dashboard can no longer disagree about what revenue is.
+
+Live: catalogue 200/13 tools · financial summary 200 (realized 466, 8 gaps) · `record_expense` 409
+without confirmation → 200 with it (piastres→EGP conversion verified) · sales mix 200 (3 products,
+`unitCost`/`grossProfit` null because no cost exists) · a customer calling a staff tool → 403.
+
+The admin app gained an **AI operator panel**: the tool catalogue with its guardrails, a schema-driven
+runner, a mandatory review step before any mutating tool, and the real execution state (result, scope,
+audit id, duration, confirmation flag).
+
+## 4. Workstream 3 — ERP operations
+
+Cashier-shift lifecycle shipped and verified end to end (open → entries → close with reconciliation
+variance and an independent cross-check against the cash-on-delivery orders recorded in the window).
+Purchasing/receiving, insurance claims, supplier portal, batch/expiry/FEFO and inventory adjustments
+have their **tables, policies and engine-side reporting** in place (`suppliers`,
+`supplier_invoices`, `insurance_claims`) but **no admin UI yet** — see §6.
+
+## 5. Workstream 5/6 — UX, tests, release state
+
+- New `/admin/finance` cockpit (overview · cost master · expenses · cashier shift), bilingual,
+  with the engine's gaps always visible and the dashboard's "Revenue" card renamed to **Realized
+  revenue** plus a new **Pipeline value** card and a dashboard gap banner linking to the cockpit.
+- Tests: **149 green** — ai-gateway 123 (tool registry contract, confirmation gate, audit write,
+  engine-backed metrics), shopper-web 21 (new `financialApi` mapping contract: a figure the engine
+  could not compute must stay `null`), domain-prescriptions 15. `npm run lint` green.
+- Release state: deployed `ai-gateway` **v4**, `create-order` v24, `delete-own-account` v1,
+  `sms-campaign-worker` v11 — **all 12 deployed functions byte-identical to the repository**
+  (normalized FNV-1a, both sides), verified after every deployment.
+- New operational tool: `scripts/qa/serve-files.mjs` — a read-only localhost bridge that lets a
+  deployment read the exact repository bytes instead of a transcribed copy.
+
+**Operational note recorded for future sessions:** verifying a cleanup inside the same execute call as
+the DELETE can read a stale snapshot and wrongly report the row as present (seen twice here). The
+reliable procedure is: DELETE alone, then verify in a separate call. A write-probe table confirmed
+that writes and deletes do persist across calls.
+
+## 6. What is still missing (honest status)
+
+| Item | Status |
+| :--- | :--- |
+| Purchasing / receiving UI, supplier portal | tables + engine reporting live, **no UI** |
+| Insurance claims UI (submit / approve / reconcile) | tables live, **no UI, no claims recorded** |
+| Batch inventory, expiry management, FEFO allocation | **not built** (stock is product-level; `stock_movements` has no batch/expiry columns) |
+| Inventory adjustment UI | `adjust_inventory` RPC exists, **not surfaced** |
+| Cost master coverage | 0 of 8,283 products priced — **the operator's first task** |
+| Native-app admin surfaces | **not built** |
+| `order_item_lines_do_not_reconcile` (8 orders) | reported; **operator decision needed** |
+| Staging, `UJ-18`, `R-10`/`SEC-019`, `AR-03` | unchanged from session 18 |

@@ -473,14 +473,26 @@ export default function DashboardOverview() {
         ) : (
           <>
             {showRevenue && (
-              <AdminMetricCard
-                label={lang === "ar" ? "الإيراد" : "Revenue"}
-                value={formatCurrency(stats?.totalSales ?? 0, lang)}
-                note={lang === "ar" ? "إجمالي قيمة الطلبات المسجلة" : "Total recorded order value"}
-                trend={salesTrend}
-                icon={ArrowTrendingUpIcon}
-                tone="teal"
-              />
+              <>
+                <AdminMetricCard
+                  label={lang === "ar" ? "الإيراد المحقق" : "Realized revenue"}
+                  value={formatCurrency(stats?.realizedRevenue ?? stats?.totalSales ?? 0, lang)}
+                  note={lang === "ar"
+                    ? "الطلبات المسلَّمة فقط — الملغى غير محتسب"
+                    : "Delivered orders only — cancelled excluded"}
+                  trend={salesTrend}
+                  icon={ArrowTrendingUpIcon}
+                  tone="teal"
+                />
+                <AdminMetricCard
+                  label={lang === "ar" ? "قيمة قيد التنفيذ" : "Pipeline value"}
+                  value={formatCurrency(stats?.pipelineValue ?? 0, lang)}
+                  note={lang === "ar"
+                    ? "طلبات لم تُسلَّم بعد — التزام وليست إيرادًا"
+                    : "Orders not yet delivered — a promise, not revenue"}
+                  tone="sky"
+                />
+              </>
             )}
             <AdminMetricCard
               label={lang === "ar" ? "الطلبات" : "Orders"}
@@ -522,6 +534,35 @@ export default function DashboardOverview() {
           </>
         )}
       </section>
+
+      {/* ── Financial data gaps (engine-reported, never hidden) ── */}
+      {showRevenue && (stats?.dataGaps?.length ?? 0) > 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-black text-amber-900">
+                {lang === "ar"
+                  ? "نقص في البيانات المحاسبية"
+                  : "Gaps in the accounting data"}
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {(stats?.dataGaps ?? []).slice(0, 3).map((gap) => (
+                  <li key={gap.code} className="text-[12px] leading-relaxed text-amber-800">
+                    <span className="font-bold">{gap.code}</span> — {gap.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/admin/finance")}
+              className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-800 transition hover:bg-amber-100"
+            >
+              {lang === "ar" ? "فتح غرفة المالية" : "Open finance cockpit"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── Trend chart + Catalog health ── */}
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(22rem,0.95fr)]">

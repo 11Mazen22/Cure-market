@@ -11,6 +11,15 @@ type OrdersDashboardRow = {
   total_orders: number;
   total_sales:  number;
   orders_by_day: Array<{ day: string; orders: number; sales: number }> | null;
+  realized_revenue?: number | null;
+  net_revenue?: number | null;
+  booked_order_value?: number;
+  pipeline_value?: number;
+  cancelled_value?: number;
+  refunds_pending?: number;
+  cogs_available?: boolean;
+  revenue_visible?: boolean;
+  data_gaps?: DashboardStats["dataGaps"];
 };
 
 async function getLowStockItemsCount(): Promise<number> {
@@ -50,6 +59,15 @@ export async function getSupabaseDashboardStats(): Promise<DashboardStats> {
     newCustomers: customerSummaryResult.recentlyActive7d ?? 0,
     lowStockItems: lowStockResult,
     ordersByDay,
+    realizedRevenue:   row.realized_revenue ?? null,
+    netRevenue:        row.net_revenue ?? null,
+    bookedOrderValue:  row.booked_order_value ?? 0,
+    pipelineValue:     row.pipeline_value ?? 0,
+    cancelledValue:    row.cancelled_value ?? 0,
+    refundsPending:    row.refunds_pending ?? 0,
+    cogsAvailable:     row.cogs_available ?? false,
+    revenueVisible:    row.revenue_visible ?? true,
+    dataGaps:          row.data_gaps ?? [],
   };
 }
 

@@ -205,63 +205,144 @@ test("prescription status is caller-scoped and clinical-content free", async () 
   assert.equal(select?.[1], "id,review_status,created_at");
 });
 
-test("admin metrics aggregate counts and flag an incomplete revenue figure at the row cap", async () => {
-  const statusCounts: Record<string, number> = {
-    pending: 1,
-    pending_payment: 2,
-    payment_pending: 3,
-    verification: 4,
-    payment_approved: 5,
-    confirmed: 6,
-    delivered: 7,
-    cancelled: 8,
+test("admin metrics are engine-backed: cancelled orders never count as revenue", async () => {
+  const engineSummary = {
+    window: { from: "2026-10-01", to: "2026-10-21", branch: null },
+    orders: { placed: 22, delivered: 4, cancelled: 8, in_pipeline: 18, without_branch: 2, average_order_value: 116.5 },
+    revenue: {
+      realized_revenue: 466, net_revenue: 466, product_revenue: 391, shipping_collected: 75,
+      tax_collected: 0, discounts_granted: 0, refunds_settled: 0, refunds_pending: 293,
+      booked_order_value: 2918.91, pipeline_value: 2452.91, cancelled_value: 1366.5,
+    },
+    profit: { cogs: null, cogs_available: false, gross_profit: null, operating_expenses: null, expenses_recorded: false },
+    data_gaps: [{ code: "no_product_costs", severity: "high", message: "no costs", affected_records: 0, remedy: "record costs" }],
+    definitions: { realized_revenue: "SUM(orders.total) for delivered orders" },
   };
-  const admin = makeStubClient(({ ops }) => {
-    const select = ops.find((op) => op[0] === "select");
-    const status = (ops.find((op) => op[0] === "eq" && op[1] === "status") ?? [])[2] as string | undefined;
-    const head = (select?.[2] as { head?: boolean } | undefined)?.head === true;
-    if (head) return { data: null, count: statusCounts[status ?? ""] ?? 0, error: null };
-    return { data: Array.from({ length: 500 }, () => ({ total: 10 })), error: null };
-  });
-  const result = await handleAdminMetricsSummary({ periodDays: 7 }, { client: admin, admin, caller: manager });
+  const calls: RecordedCall[] = [];
+  const client = makeStubClient(() => ({ data: engineSummary, error: null }), calls);
+  const result = await handleAdminMetricsSummary({ periodDays: 30 }, { client, admin: null, caller: manager });
   assert.equal(result.ok, true);
   const data = result.data as Record<string, unknown>;
-  assert.equal(data.openOrders, 1 + 2 + 3 + 4 + 5);
-  assert.equal(data.inProgress, 6);
-  assert.equal(data.delivered, 7);
+  assert.equal(data.revenueDelivered, 466);
+  assert.equal(data.cancelledValue, 1366.5);
+  assert.equal(data.pipelineValue, 2452.91);
+  assert.equal(data.bookedOrderValue, 2918.91);
+  assert.equal(data.refundsPending, 293);
+  assert.equal(data.delivered, 4);
   assert.equal(data.cancelled, 8);
-  assert.equal(data.revenueDelivered, 5000);
-  assert.equal(data.revenueComplete, false);
-  assert.ok(String((data.definitions as Record<string, unknown>).revenueDelivered).includes("floor"));
-});
-
-test("admin metrics report an exact revenue figure below the cap", async () => {
-  const admin = makeStubClient(({ ops }) => {
-    const select = ops.find((op) => op[0] === "select");
-    const head = (select?.[2] as { head?: boolean } | undefined)?.head === true;
-    if (head) return { data: null, count: 2, error: null };
-    return { data: [{ total: "10.25" }, { total: 15.5 }], error: null };
-  });
-  const result = await handleAdminMetricsSummary({ periodDays: 1 }, { client: admin, admin, caller: manager });
-  const data = result.data as Record<string, unknown>;
-  assert.equal(data.revenueDelivered, 25.75);
   assert.equal(data.revenueComplete, true);
+  assert.ok(Array.isArray(data.dataGaps));
+  // The engine RPC is called through the CALLER's client, never a service one.
+  assert.equal(calls[0].target, "get_financial_summary");
+  assert.equal(calls[0].ops[0][0], "args");
 });
 
-test("admin metrics require the service client and survive revenue errors", async () => {
-  const missing = await handleAdminMetricsSummary({}, { client: makeStubClient(() => ({ data: [] })), admin: null, caller: manager });
-  assert.equal(missing.ok, false);
-
-  const admin = makeStubClient(({ ops }) => {
-    const select = ops.find((op) => op[0] === "select");
-    const head = (select?.[2] as { head?: boolean } | undefined)?.head === true;
-    if (head) return { data: null, count: 0, error: null };
-    return { data: null, error: { message: "boom" } };
-  });
-  const result = await handleAdminMetricsSummary({ periodDays: 999 }, { client: admin, admin, caller: manager });
-  assert.equal(result.ok, true);
+test("admin metrics surface the engine's data gaps instead of hiding them", async () => {
+  const client = makeStubClient(() => ({
+    data: {
+      orders: { placed: 1, delivered: 0, cancelled: 0, in_pipeline: 1 },
+      revenue: { realized_revenue: 0, pipeline_value: 10, booked_order_value: 10, cancelled_value: 0, refunds_pending: 0 },
+      data_gaps: [{ code: "no_expense_records", severity: "medium", message: "m", affected_records: 0, remedy: "r" }],
+      definitions: {},
+    },
+    error: null,
+  }));
+  const result = await handleAdminMetricsSummary({ periodDays: 7 }, { client, admin: null, caller: manager });
   const data = result.data as Record<string, unknown>;
-  assert.equal(data.periodDays, 90); // clamped
-  assert.equal(data.revenueComplete, false);
-  assert.equal(data.revenueDelivered, 0);
+  assert.equal((data.dataGaps as unknown[]).length, 1);
+});
+
+test("admin metrics report the engine error instead of guessing", async () => {
+  const client = makeStubClient(() => ({ data: null, error: { message: "insufficient_privilege" } }));
+  const result = await handleAdminMetricsSummary({ periodDays: 7 }, { client, admin: null, caller: manager });
+  assert.equal(result.ok, false);
+  assert.match(result.error ?? "", /insufficient_privilege/);
+});
+
+test("financial tools are refused for non-managers and for customers", async () => {
+  const customerResult = await executeTool(
+    "get_financial_summary",
+    {},
+    { client: makeStubClient(() => ({ data: [] })), admin: null, caller: customer },
+  );
+  assert.equal(customerResult.ok, false);
+  assert.match(customerResult.error ?? "", /forbidden/);
+});
+
+test("record_expense refuses to write without an explicit confirmation", async () => {
+  const calls: RecordedCall[] = [];
+  const client = makeStubClient(() => ({ data: "exp-1", error: null }), calls);
+  const unconfirmed = await executeTool(
+    "record_expense",
+    { category: "rent", amount: 50000 },
+    { client, admin: null, caller: manager },
+  );
+  assert.equal(unconfirmed.ok, false);
+  assert.match(unconfirmed.error ?? "", /confirmation required/);
+  assert.equal(calls.length, 0, "no write may reach the database without confirmation");
+
+  const confirmed = await executeTool(
+    "record_expense",
+    { category: "rent", amount: 50000 },
+    { client, admin: null, caller: manager, confirmed: true },
+  );
+  assert.equal(confirmed.ok, true);
+  assert.equal(calls.length, 1);
+  const args = calls[0].ops.find((op) => op[0] === "args")?.[1] as Record<string, unknown>;
+  assert.equal(args.p_amount, 500, "piastres are converted to EGP");
+  assert.equal(args.p_category, "rent");
+});
+
+test("set_product_cost requires confirmation and forwards the effective date", async () => {
+  const calls: RecordedCall[] = [];
+  const client = makeStubClient(() => ({ data: "cost-1", error: null }), calls);
+  const unconfirmed = await executeTool(
+    "set_product_cost",
+    { productId: "11111111-2222-3333-4444-555555555555", amount: 12345 },
+    { client, admin: null, caller: manager },
+  );
+  assert.equal(unconfirmed.ok, false);
+  assert.match(unconfirmed.error ?? "", /confirmation required/);
+
+  const confirmed = await executeTool(
+    "set_product_cost",
+    { productId: "11111111-2222-3333-4444-555555555555", amount: 12345, effectiveFrom: "2026-01-01" },
+    { client, admin: null, caller: manager, confirmed: true },
+  );
+  assert.equal(confirmed.ok, true);
+  const args = calls[0].ops.find((op) => op[0] === "args")?.[1] as Record<string, unknown>;
+  assert.equal(args.p_unit_cost, 123.45);
+  assert.equal(args.p_effective_from, "2026-01-01");
+  assert.equal(args.p_source, "ai-operator");
+});
+
+test("an audited staff tool writes an audit row describing the execution", async () => {
+  const clientCalls: RecordedCall[] = [];
+  const adminCalls: RecordedCall[] = [];
+  const client = makeStubClient(() => ({
+    data: {
+      orders: { placed: 1, delivered: 1, cancelled: 0, in_pipeline: 0 },
+      revenue: { realized_revenue: 10, pipeline_value: 0, booked_order_value: 10, cancelled_value: 0, refunds_pending: 0 },
+      data_gaps: [],
+      definitions: {},
+    },
+    error: null,
+  }), clientCalls);
+  const admin = makeStubClient(() => ({ data: [{ id: "audit-1" }], error: null }), adminCalls);
+
+  const result = await executeTool(
+    "get_financial_summary",
+    { from: "2026-10-01" },
+    { client, admin, caller: manager },
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.auditId, "audit-1");
+  assert.equal(result.scope, "branch");
+  const insert = adminCalls.find((c) => c.kind === "from" && c.target === "ai_tool_audit");
+  assert.ok(insert, "an audit row must be written");
+  const payload = insert.ops.find((op) => op[0] === "insert")?.[1] as Record<string, unknown>;
+  assert.equal(payload.tool, "get_financial_summary");
+  assert.equal(payload.action, "read");
+  assert.equal(payload.outcome, "ok");
+  assert.equal(payload.actor_id, "user-9");
 });

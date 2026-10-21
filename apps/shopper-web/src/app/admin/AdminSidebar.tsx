@@ -24,6 +24,7 @@ import {
   UserGroupIcon,
   BellIcon,
   BuildingStorefrontIcon,
+  CalculatorIcon,
   TagIcon,
   VideoCameraIcon,
   XMarkIcon,
@@ -37,6 +38,7 @@ const INK = "#0A1220";
 // ─── Per-section accent color map ─────────────────────────────────────────────
 const SECTION_COLOR: Record<string, { accent: string; bg: string; border: string; text: string }> = {
   overview:      { accent: "#0E7E74", bg: "rgba(14,126,116,0.18)",  border: "rgba(14,126,116,0.30)",  text: "#5ee7c8" },
+  finance:       { accent: "#0F766E", bg: "rgba(15,118,110,0.18)",  border: "rgba(15,118,110,0.30)",  text: "#5eead4" },
   orders:        { accent: "#0EA5E9", bg: "rgba(14,165,233,0.18)",  border: "rgba(14,165,233,0.30)",  text: "#7dd3fc" },
   inventory:     { accent: "#6366F1", bg: "rgba(99,102,241,0.18)",  border: "rgba(99,102,241,0.30)",  text: "#a5b4fc" },
   promotions:    { accent: "#D946EF", bg: "rgba(217,70,239,0.18)",  border: "rgba(217,70,239,0.30)",  text: "#f0abfc" },
@@ -77,6 +79,15 @@ const ALL_SECTIONS: NavSection[] = [
     icon: Squares2X2Icon,
     items: [
       { to: "/admin", end: true, labelAr: "لوحة المؤشرات", labelEn: "Dashboard", hintAr: "النبض اليومي والمؤشرات", hintEn: "Live KPIs and daily pulse", icon: HomeIcon, allowedRoles: ["admin", "manager", "pharmacist"] },
+    ],
+  },
+  {
+    key: "finance",
+    labelAr: "المالية",
+    labelEn: "Finance",
+    icon: CalculatorIcon,
+    items: [
+      { to: "/admin/finance", labelAr: "غرفة المالية", labelEn: "Finance cockpit", hintAr: "الإيراد والتكلفة والمصروفات والتسوية", hintEn: "Revenue, cost, expenses, reconciliation", icon: CalculatorIcon, allowedRoles: ["admin", "manager"] },
     ],
   },
   {

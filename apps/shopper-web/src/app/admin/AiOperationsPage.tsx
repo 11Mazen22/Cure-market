@@ -48,6 +48,7 @@ import {
   AdminTableSkeleton,
   type AdminRole,
 } from "./adminShared";
+import AiOperatorPanel from "./AiOperatorPanel";
 
 type AvailabilityTone = { labelAr: string; labelEn: string; cls: string; dot: string };
 
@@ -451,6 +452,9 @@ export default function AiOperationsPage() {
             {formatDate(health?.registryRefreshedAt ?? null, lang)}
           </div>
         </AdminSectionCard>
+
+        {/* ── AI Business Operator (tool catalogue, audited execution) ──── */}
+        <AiOperatorPanel />
       </div>
     </AdminPageShell>
   );

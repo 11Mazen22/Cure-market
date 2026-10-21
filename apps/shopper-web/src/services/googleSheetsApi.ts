@@ -140,6 +140,27 @@ export type DashboardStats = {
   newCustomers: number;
   lowStockItems: number;
   ordersByDay: DashboardSeriesPoint[];
+  /**
+   * Financial-engine fields (session 19). `totalSales` is now REALIZED
+   * revenue (delivered orders only) — the legacy build summed every order
+   * including cancelled ones. `revenueVisible` is false for the pharmacist
+   * role, which must not see money at all.
+   */
+  realizedRevenue?: number | null;
+  netRevenue?: number | null;
+  bookedOrderValue?: number;
+  pipelineValue?: number;
+  cancelledValue?: number;
+  refundsPending?: number;
+  cogsAvailable?: boolean;
+  revenueVisible?: boolean;
+  dataGaps?: Array<{
+    code: string;
+    severity: "high" | "medium" | "low" | "info";
+    message: string;
+    affected_records: number;
+    remedy: string;
+  }>;
 };
 
 export type AdminOrder = {

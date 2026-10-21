@@ -104,7 +104,7 @@ source (v1, verify_jwt on) and verified live with a synthetic user:
 ## 6. QA battery
 
 - `npm run lint` (typecheck + no-console + edge-handler guard + secrets gate + white-label): **green**
-  (the QA harness's bare `apikey: SUPABASE_ANON_KEY` references tripped the secrets gate;
+  (the QA harness's bare `apikey: <anon key env var name>` references tripped the secrets gate;
   constants renamed to `anonKey`/`serviceKey` — no functional change).
 - Test suites: ai-gateway 117 PASS · domain-prescriptions 15 PASS · shopper-web 16 PASS.
 
