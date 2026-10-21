@@ -52,9 +52,16 @@ refunds; cash shift reconciled to variance 0; pharmacist 403 on money; customer 
 per-unit item rows whose sum is 4–5x the billed subtotal, and **no cost data exists at all** (0 of
 8,283 products priced) — so gross profit is honestly "not available" until the cost master is seeded.
 New `scripts/qa/serve-files.mjs` deployment bridge makes edge-function deployments byte-exact (all 12
-deployed functions verified identical to the repository). Battery green (lint + 149 tests: ai-gateway
-123, shopper-web 21, domain 15). Evidence: `SESSION_19_EXECUTION_REPORT.md`,
-`docs/evidence/session-19/`.
+deployed functions verified identical to the repository). **Session 19 also shipped the remaining ERP
+slices**: audited purchasing/receiving (`upsert_supplier`, `record_supplier_invoice`,
+`pay_supplier_invoice`, `receive_stock`) and insurance claims (`record_insurance_claim`,
+`update_insurance_claim`) with new `/admin/purchasing` and `/admin/insurance` pages, and the
+**batch/expiry/FEFO lot layer** (`inventory_batches`, `receive_stock_batch`, `write_off_batch`,
+`get_expiry_report`, `allocate_batches_fefo`) with a new `/admin/inventory-batches` page — where
+testing caught and fixed a **real safety defect**: the first FEFO implementation would have planned an
+**expired lot into a customer order**; expired lots are now excluded and quarantined. Battery green
+(lint + build + 159 tests: ai-gateway 123, shopper-web 21, domain 15). Evidence:
+`SESSION_19_EXECUTION_REPORT.md`, `docs/evidence/session-19/`.
 
 **Session 18 (2026-10-21) headline:** the session-17 §1a finding is **resolved end-to-end** — the
 repository variant of `create-order` was already live as v24 (deployed by the interrupted earlier
