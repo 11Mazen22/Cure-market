@@ -106,6 +106,30 @@
     "cleanup": "all ai_tool_audit rows, the test expense, the admin audit rows and the synthetic users deleted; verified zero"
   },
 
+  "purchasing_and_insurance": {
+    "migrations_applied": ["purchasing_and_insurance_write_paths", "purchasing_receive_stock_cost_resilience"],
+    "write_paths_live": ["upsert_supplier","record_supplier_invoice","pay_supplier_invoice","receive_stock","record_insurance_claim","update_insurance_claim"],
+    "live_checks": {
+      "upsert_supplier": { "status": 200 },
+      "record_supplier_invoice": { "status": 200, "total": 1500 },
+      "pay_supplier_invoice": { "status": 200, "paid": 500, "outstanding": 1000, "status": "partial", "overdue": false },
+      "overpayment": { "status": 400, "error": "payment_exceeds_invoice" },
+      "receive_stock": { "status": 200, "delta": 5, "total_after": 25, "cost_id": "set", "cost_error": null },
+      "receive_stock_replay": { "status": 200, "replay": true, "total_unchanged": 25 },
+      "record_insurance_claim": { "status": 200, "claimed": 300 },
+      "approve_claim": { "status": 200, "approved": 250, "outstanding": 250 },
+      "partial_payment": { "status": 200, "paid": 100, "outstanding": 150 },
+      "reject_without_reason": { "status": 400, "error": "rejection_reason_required" },
+      "approved_above_claimed": { "status": 400, "error": "approved_exceeds_claimed" },
+      "engine_reflects": { "insurance_receivables_outstanding": 150, "supplier_payables_outstanding": 1000 }
+    },
+    "notes": [
+      "receive_stock builds on the existing adjust_inventory RPC (idempotent, product-locked, refuses to go below committed stock) and can set the unit cost in the same operation; a failed cost write is reported back but never loses the received goods.",
+      "PostgREST matches RPC calls by exact argument list, so optional parameters must be sent explicitly (null) — the first insurance call failed with PGRST202 until all seven arguments were passed."
+    ],
+    "cleanup": "the test supplier, invoice, claim, cost record, the +5 stock movement and the audit rows were removed; the product's stock was restored to its pre-test value (20) and verified against products.Stock; stock_movements returned to its original 677 rows"
+  },
+
   "residue_after_session": {
     "qa_users": 0, "qa_profiles": 0, "product_costs": 0, "expenses": 0, "suppliers": 0, "supplier_invoices": 0,
     "insurance_claims": 0, "cash_shifts": 0, "cash_shift_entries": 0, "ai_tool_audit": 0, "admin_audit_log(qa actors)": 0,

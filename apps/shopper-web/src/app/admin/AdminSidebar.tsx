@@ -88,6 +88,8 @@ const ALL_SECTIONS: NavSection[] = [
     icon: CalculatorIcon,
     items: [
       { to: "/admin/finance", labelAr: "غرفة المالية", labelEn: "Finance cockpit", hintAr: "الإيراد والتكلفة والمصروفات والتسوية", hintEn: "Revenue, cost, expenses, reconciliation", icon: CalculatorIcon, allowedRoles: ["admin", "manager"] },
+      { to: "/admin/purchasing", labelAr: "المشتريات والتوريد", labelEn: "Purchasing & receiving", hintAr: "الموردون والفواتير واستلام البضاعة", hintEn: "Suppliers, invoices, goods receipts", icon: TruckIcon, allowedRoles: ["admin", "manager"] },
+      { to: "/admin/insurance", labelAr: "التأمين", labelEn: "Insurance claims", hintAr: "المطالبات والمستحقات", hintEn: "Claims and receivables", icon: ShieldCheckIcon, allowedRoles: ["admin", "manager"] },
     ],
   },
   {

@@ -29,10 +29,13 @@ operator with confirmation-gated write tools. **The dashboard's headline revenue
 | `/admin/users`, `/admin/staff`, `/admin/audit` | profiles + `admin_audit_log` | admin only | unchanged |
 | `/admin/notifications` | `enqueue_notification` | manager+ | unchanged (broadcast risk — not exercised) |
 | `/admin/ai` | `ai-gateway` | manager+ | **extended with the AI operator panel** |
-| **`/admin/finance`** | **new** — `get_financial_summary` + cost/expense/shift RPCs | **manager+; money hidden from pharmacists** | **new in this session** |
+| `/admin/finance` | **new** — `get_financial_summary` + cost/expense/shift RPCs | **manager+; money hidden from pharmacists** | **new in this session** |
+| `/admin/purchasing` | **new** — `upsert_supplier`, `record_supplier_invoice`, `pay_supplier_invoice`, `receive_stock` | manager+ | **new in this session** |
+| `/admin/insurance` | **new** — `record_insurance_claim`, `update_insurance_claim` | manager+ | **new in this session** |
 
-Not built in this session (honest status): purchasing/receiving UI, insurance-claims UI, supplier
-portal UI, batch/expiry management, the native-app admin surfaces.
+Not built in this session (honest status): **batch inventory / expiry / FEFO** (stock is product-level
+and `stock_movements` has no lot or expiry columns), the native-app admin surfaces, and a re-test of
+the admin routes that were not exercised in this session (Orders, Returns, Special Orders — NOT TESTED).
 
 ## 2. Workstream 2 — the actual financial engine
 
@@ -106,11 +109,27 @@ audit id, duration, confirmation flag).
 
 ## 4. Workstream 3 — ERP operations
 
-Cashier-shift lifecycle shipped and verified end to end (open → entries → close with reconciliation
+**Cashier-shift lifecycle** shipped and verified end to end (open → entries → close with reconciliation
 variance and an independent cross-check against the cash-on-delivery orders recorded in the window).
-Purchasing/receiving, insurance claims, supplier portal, batch/expiry/FEFO and inventory adjustments
-have their **tables, policies and engine-side reporting** in place (`suppliers`,
-`supplier_invoices`, `insurance_claims`) but **no admin UI yet** — see §6.
+
+**Purchasing, receiving and insurance** shipped as audited write paths plus admin surfaces:
+
+- `upsert_supplier` · `record_supplier_invoice` · `pay_supplier_invoice` · `receive_stock` ·
+  `record_insurance_claim` · `update_insurance_claim` (2 more migrations).
+- `receive_stock` builds on the existing idempotent `adjust_inventory` RPC and can set the unit cost in
+  the same operation, so the cost master and the stock ledger cannot drift apart silently; a failed
+  cost write is reported back but never loses the received goods.
+- New admin pages: **`/admin/purchasing`** (suppliers, invoices, payments, goods receipts with
+  payables/overdue totals) and **`/admin/insurance`** (claims, approve / partial payment / reject,
+  with the outstanding receivable shown).
+- Live-verified: supplier 200 · invoice 200 · payment 200 (partial, outstanding 1,000) · overpayment
+  **blocked** (`payment_exceeds_invoice`) · receipt 200 (stock 20→25, cost written) · receipt replay
+  **idempotent** (stock unchanged) · claim 200 · approve 250/300 → outstanding 250 · partial payment 100
+  → outstanding 150 · rejection without a reason **blocked** · approval above the claimed amount
+  **blocked** · the engine's balance sheet reflected receivables 150 and payables 1,000.
+
+Still not built in this session: **batch inventory, expiry management and FEFO allocation** (stock is
+product-level and `stock_movements` has no lot/expiry columns), and the native-app admin surfaces.
 
 ## 5. Workstream 5/6 — UX, tests, release state
 
@@ -135,11 +154,10 @@ that writes and deletes do persist across calls.
 
 | Item | Status |
 | :--- | :--- |
-| Purchasing / receiving UI, supplier portal | tables + engine reporting live, **no UI** |
-| Insurance claims UI (submit / approve / reconcile) | tables live, **no UI, no claims recorded** |
-| Batch inventory, expiry management, FEFO allocation | **not built** (stock is product-level; `stock_movements` has no batch/expiry columns) |
-| Inventory adjustment UI | `adjust_inventory` RPC exists, **not surfaced** |
-| Cost master coverage | 0 of 8,283 products priced — **the operator's first task** |
+| Batch inventory, expiry management, FEFO allocation | **not built** (stock is product-level; `stock_movements` has no batch/expiry columns) — the next ERP slice |
+| Shortage notebook (special orders) | the admin page and `special_order_requests` exist but the table holds **0 rows**; the workflow was not exercised in this session (NOT TESTED) |
+| Inventory adjustment UI (write-offs) | `adjust_inventory` RPC exists and is used by `receive_stock`, but **no operator surface** for write-offs |
+| Cost master coverage | 0 of 8,283 products priced — **the operator's first task**, and the only thing standing between "not available" and a real gross margin |
 | Native-app admin surfaces | **not built** |
 | `order_item_lines_do_not_reconcile` (8 orders) | reported; **operator decision needed** |
 | Staging, `UJ-18`, `R-10`/`SEC-019`, `AR-03` | unchanged from session 18 |

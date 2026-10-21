@@ -30,6 +30,8 @@ const UsersManager         = lazy(() => import("./admin/UsersManager"));
 const NotificationsManager = lazy(() => import("./admin/NotificationsManager"));
 const AiOperationsPage     = lazy(() => import("./admin/AiOperationsPage"));
 const FinanceCockpit       = lazy(() => import("./admin/FinanceCockpit"));
+const PurchasingManager    = lazy(() => import("./admin/PurchasingManager"));
+const InsuranceManager     = lazy(() => import("./admin/InsuranceManager"));
 const AuditLogPage         = lazy(() => import("./admin/AuditLogPage"));
 const BranchesManager      = lazy(() => import("./admin/BranchesManager"));
 const SuspendedPage        = lazy(() => import("./pages/SuspendedPage"));
@@ -162,6 +164,8 @@ function AppShell() {
             <Route path="notifications"       element={withSuspense(<NotificationsManager />)} />
             <Route path="ai"                  element={withSuspense(<ManagerAndAbove><AiOperationsPage /></ManagerAndAbove>)} />
             <Route path="finance"             element={withSuspense(<ManagerAndAbove><FinanceCockpit /></ManagerAndAbove>)} />
+            <Route path="purchasing"          element={withSuspense(<ManagerAndAbove><PurchasingManager /></ManagerAndAbove>)} />
+            <Route path="insurance"           element={withSuspense(<ManagerAndAbove><InsuranceManager /></ManagerAndAbove>)} />
             <Route path="*"                   element={<Navigate to="/admin" replace />} />
           </Route>
 

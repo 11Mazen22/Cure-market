@@ -36,10 +36,12 @@ commercial release still `NOT READY`
 
 1. **Cost master seeding** for the sold products → COGS, gross profit and inventory valuation switch
    from "not available" to real figures (the engine is ready; only the data is missing).
-2. **Purchasing / receiving** UI over `suppliers` + `supplier_invoices` (tables live, UI missing) and
-   the **insurance claims** workflow over `insurance_claims` (submit → approve → partial pay → close).
-3. **Batch inventory + expiry + FEFO**: `inventory_batches` with lot/expiry, FEFO allocation in the
-   checkout path, and an expiry report feeding the shortage notebook.
+2. **Purchasing / receiving** and the **insurance claims** workflow are now shipped (pages + audited
+   write paths) — the next slice is **batch inventory, expiry and FEFO** (add `inventory_batches` with
+   lot/expiry, FEFO allocation in the checkout path, and an expiry report feeding the shortage
+   notebook), then a **write-off surface** over `adjust_inventory`.
+3. **Cost master seeding** for the sold products → COGS, gross profit and inventory valuation switch
+   from "not available" to real figures (the engine is ready; only the data is missing).
 4. **Inventory adjustments UI** over the existing `adjust_inventory` RPC, with the audit trail surfaced.
 5. **Native-app admin surfaces** and a re-test of the untouched admin routes (Orders, Returns,
    Special Orders) that are still marked NOT TESTED.
