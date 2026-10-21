@@ -76,3 +76,5 @@ google-service-account.json
 *.keystore
 .mcp.json
 **/.mcp.json
+# Local tool cache
+.freebuff/

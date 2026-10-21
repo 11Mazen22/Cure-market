@@ -21,6 +21,14 @@
  *     the pre-check below is a fast path, not the safety mechanism; a
  *     23505 on insert is now caught and treated as a replay too, closing
  *     the race the pre-check-only version had.
+ *   - The order row + items + reservations-commit + coupon redemption are
+ *     written atomically by the DB function commit_checkout_order RPC
+ *     (service-role gated, verified live 2026-10-21). The prescription gate
+ *     below is enforced HERE (422 prescription_required /
+ *     prescription_not_approved) so callers get a structured, actionable
+ *     rejection instead of the DB function's 23503
+ *     prescription_evidence_required — and validated approved prescriptions
+ *     are linked into order_prescriptions via the same RPC.
  *
  * Deploy: supabase functions deploy create-order
  */
@@ -387,10 +395,11 @@ Deno.serve(async (req) => {
 
     // ── Prescription gate ───────────────────────────────────────────────────
     // linkedPrescriptionIds carries the validated ids through to the
-    // order_prescriptions insert below, once the order actually exists — a
-    // prescription and the order it unblocks used to have zero connection
-    // in the database once this request finished; the ids were validated
-    // here and then simply discarded.
+    // commit_checkout_order RPC, which re-verifies them inside the same
+    // transaction as the order insert (owner + approved review status +
+    // existing storage evidence) before linking them into
+    // order_prescriptions. This gate is the first, structured rejection
+    // callers see; the DB check is the second, authoritative one.
     let linkedPrescriptionIds: string[] = [];
     const { data: rxRequiredProducts } = await admin
       .from("products")
@@ -457,19 +466,9 @@ Deno.serve(async (req) => {
 
     // ── Authoritative coupon discount — never trust the client's number ────
     // validate-coupon's own header comment already documents the intended
-    // design ("The redemption is recorded atomically by the create-order
-    // Edge Function after the order is committed"), but that half was never
-    // built: body.expectedPricing.discount was accepted verbatim from the
-    // client with no server-side coupon check at all, and coupon_redemptions
-    // was never written to anywhere — confirmed live (0 rows in
-    // coupon_redemptions despite coupons being actively offered and applied
-    // at checkout in both apps), so per-user/global redemption limits could
-    // never actually be enforced, and any caller could set
-    // expectedPricing.discount to an arbitrary amount up to the full
-    // subtotal with no coupon at all. Both shopper-native and shopper-web
-    // already send the applied code as `promoCode` on this exact command
-    // (features/checkout/payload.ts, hooks/usePremiumCheckout.ts,
-    // app/pages/Checkout.tsx) — it was simply never read here.
+    // design ("The redemption is recorded atomically by create-order after
+    // the order is committed") and commit_checkout_order now records the
+    // redemption inside its own transaction via record_coupon_redemption.
     let discount = 0;
     let appliedCouponCode: string | null = null;
     if (typeof body.promoCode === "string" && body.promoCode.trim()) {
@@ -495,6 +494,14 @@ Deno.serve(async (req) => {
     }
     const tax = Math.max(0, body.expectedPricing?.tax ?? 0);
     const total = Math.round((serverSubtotal - discount + tax + shippingFee) * 100) / 100;
+
+    // A refreshed zone/surge quote must be shown before placement, not silently
+    // charged after confirmation. A command replay is handled before this check.
+    if (!Number.isFinite(body.expectedPricing?.shipping) || Math.abs(body.expectedPricing.shipping - shippingFee) > 0.01) {
+      return new Response(JSON.stringify({ error: 'delivery_quote_changed', currentShipping: shippingFee, currentTotal: total }), {
+        status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     const manual = isManualWallet(body.payment?.method ?? "");
     if (manual) {
@@ -553,8 +560,34 @@ Deno.serve(async (req) => {
       row.payment_proof_url = body.payment.paymentProofUrl;
     }
 
-    const { error: insertError } = await admin.from("orders").insert(row);
+    const itemRows = cartLines.map((line) => ({
+      product_id:       line.productId,
+      quantity:         line.quantity,
+      unit_price:       line.unitPrice,
+      line_total:       line.quantity * line.unitPrice,
+      product_snapshot: { name: line.name, code: line.code ?? null },
+    }));
+
+    // The order row, order_items, inventory-reservation commits, coupon
+    // redemption and prescription links are all written inside the same
+    // transaction by commit_checkout_order (service-role gated RPC).
+    const { data: committedOrderId, error: insertError } = await admin.rpc("commit_checkout_order", {
+      p_order:            row,
+      p_items:            itemRows,
+      p_prescription_ids: linkedPrescriptionIds,
+      p_reservation_ids:  extractReservationIds(cartLines),
+      p_coupon_code:      appliedCouponCode,
+    });
     if (insertError) {
+      // Map the DB function's structured rejections to the same shapes the
+      // edge-level gate produces, so clients never need two error dialects.
+      const dbMessage = insertError.message ?? "";
+      if (dbMessage.includes("prescription_evidence_required")) {
+        return new Response(
+          JSON.stringify({ error: "prescription_not_approved" }),
+          { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
       // 23505 on the (user_id, idempotency_key) unique index means a
       // concurrent request already created this exact order — the race the
       // old SELECT-then-INSERT pre-check alone couldn't close. Replay
@@ -572,63 +605,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Write order line items so the client can display product names/images.
-    const itemRows = cartLines.map((line) => ({
-      order_id:         orderId,
-      product_id:       line.productId,
-      quantity:         line.quantity,
-      unit_price:       line.unitPrice,
-      line_total:       line.quantity * line.unitPrice,
-      product_snapshot: { name: line.name, code: line.code ?? null },
-    }));
-
-    const { error: itemsError } = await admin.from("order_items").insert(itemRows);
-    if (itemsError) {
-      // Non-fatal: order already committed. Log and continue so the
-      // client receives the order ID (items will fall back to hydration).
-      console.error("order_items insert failed:", itemsError.message);
-    }
-
-    if (linkedPrescriptionIds.length > 0) {
-      const { error: rxLinkError } = await admin.from("order_prescriptions").insert(
-        linkedPrescriptionIds.map((prescriptionId) => ({ order_id: orderId, prescription_id: prescriptionId })),
-      );
-      if (rxLinkError) {
-        // Non-fatal: order already committed and the gate above already
-        // confirmed these prescriptions are approved and owned by this
-        // user. Losing the link would only mean the pharmacist app can't
-        // show which prescription unblocked this order, not a
-        // correctness/security issue.
-        console.error("order_prescriptions insert failed:", rxLinkError.message);
-      }
-    }
-
-    try {
-      await commitOrderReservations(userClient, cartLines, orderId);
-    } catch (commitError) {
-      console.error("order reservation commit failed:", commitError);
-      return new Response(
-        JSON.stringify({ error: "order_commit_failed" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
-    }
-
-    if (appliedCouponCode) {
-      try {
-        await admin.rpc("record_coupon_redemption", {
-          p_code: appliedCouponCode,
-          p_user_id: user.id,
-          p_order_id: orderId,
-          p_subtotal: serverSubtotal,
-        });
-      } catch (redemptionError) {
-        // Non-fatal: the order is already correctly priced and committed —
-        // the discount actually charged was validated and capped
-        // server-side above regardless of whether this insert lands.
-        // Losing it would only mean this order doesn't count against the
-        // coupon's redemption limits, not a pricing/security issue.
-        console.error("record_coupon_redemption failed:", redemptionError);
-      }
+    if (committedOrderId !== orderId) {
+      return await replayResponse(admin, userClient, cartLines, String(committedOrderId));
     }
 
     try {

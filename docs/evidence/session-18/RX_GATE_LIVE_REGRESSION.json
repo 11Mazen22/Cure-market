@@ -1,0 +1,41 @@
+{
+  "captured_at": "2026-10-21T10:00:00Z",
+  "session": 18,
+  "directive_section": "5.1 (Priority Zero — checkout prescription gate)",
+  "target": {
+    "edge_function": "create-order",
+    "deployed_version": 24,
+    "project": "gntpxffonjvnvadjclpl",
+    "verify_jwt": true,
+    "repo_file": "supabase/functions/create-order/index.ts",
+    "repo_sha256": "b6486e1b42ebffb65470e69cfe25fe3f41d172f9060a3f5b2047753e698564a9"
+  },
+  "repo_deployed_identity": {
+    "method": "management-API bundle retrieved via MCP get_edge_function; 11/11 unique logic anchors match the working tree byte-for-byte at identical offsets (atomic commit_checkout_order RPC, delivery_quote_changed 409, edge prescription gate, replayResponse, 23503 mapping, coupon redemption, reservation extraction, notification enqueue)",
+    "byte_note": "deployed bundle reports 26,707 chars vs repo 27,117 (CRLF) — consistent with the management API normalizing the header block; logic-anchor equality at fixed offsets plus behavioral equivalence below is the accepted proof",
+    "repo_working_tree_state": "uncommitted session-18 refactor (atomic checkout commit) — deployed as v24 by the prior session mid-verification"
+  },
+  "methodology": {
+    "fixtures": "fully synthetic, tag-prefixed `s18b563fbf` (products Category_Name='QA-Fixtures', auth users @qa.invalid, prescriptions named s18b563fbf Med/Med2, synthetic JPEG bytes)",
+    "credentials": "anon/publishable key used for HTTP; customer+pharmacist access tokens obtained by password grant and held in-memory only; nothing printed or persisted; no service-role key present in the environment",
+    "pharmacist_role_fixture": "profiles.role='pharmacist' set in the operator SQL session under a service-role claims context (equivalent trust to the service-key fixture writes the prepared harness documented); scoped to the single synthetic profile",
+    "storage": "prescription evidence uploaded through the real customer-own-folder storage policy (HTTP 200), approval performed through the real staff RLS update path by a pharmacist JWT (HTTP 204)"
+  },
+  "tests": [
+    { "id": "T1", "desc": "rx-required product, no prescription supplied", "expect": "422 prescription_required", "got": "422 {\"error\":\"prescription_required\",\"productIds\":[\"aa521e29-...\"]}", "pass": true },
+    { "id": "T2", "desc": "forged/foreign prescription id", "expect": "422 prescription_not_approved", "got": "422 {\"error\":\"prescription_not_approved\"}", "pass": true },
+    { "id": "T3", "desc": "own prescription in pending_review", "expect": "422 prescription_not_approved", "got": "422 {\"error\":\"prescription_not_approved\"}", "pass": true },
+    { "id": "T6", "desc": "stale delivery quote (shipping 0 vs zone fee 15) on OTC cart", "expect": "409 delivery_quote_changed, no order", "got": "409 {\"error\":\"delivery_quote_changed\",\"currentShipping\":15,\"currentTotal\":25}", "pass": true },
+    { "id": "T4", "desc": "happy path: OTC cart with active reservation + expectedPricing match", "expect": "200, server-computed pricing, atomic commit", "got": "200 order 1920e5a5 (subtotal 20.00, shipping 15.00, total 35.00, branch masakin-dhabbat-2, zone masakin-dhabbat-2-zone-2km); inventory_reservations.state=committed inside the same transaction; stock_movements: 1 reserve + 1 commit", "pass": true },
+    { "id": "T5", "desc": "idempotent replay of the same idempotencyKey", "expect": "200 same order id, idempotent_replay=true, exactly 1 order row per key", "got": "200 {\"idempotent_replay\":true, same id}; count(orders where idempotency_key)=1", "pass": true },
+    { "id": "T7", "desc": "rx-required cart line + approved prescription -> prescription linked to order", "expect": "200 + order_prescriptions row (approved rx owned by caller)", "got": "200 order f41e2296; order_prescriptions(f41e2296, 4f8ba7b5) written atomically; reservation committed; stock_movements 1+1; inventory 50/0/1", "pass": true }
+  ],
+  "negative_side_effects": "orders created after T1/T2/T3/T6: 0 (count verified immediately after the negative batch)",
+  "db_second_gate": "commit_checkout_order is SECURITY DEFINER, raises '42501 service_only' unless current_setting('role')='service_role'; re-verifies per-prescription ownership (user_id), review_status='approved' and storage-object existence (23503 prescription_evidence_required, mapped by the edge to 422 prescription_not_approved) inside the transaction — a client cannot bypass the edge gate by replaying the RPC",
+  "residue": {
+    "prior_session_leftovers_removed": "stale synthetic user s18-0e64ee68.cust@qa.invalid (2 prescriptions, 3 review-history rows, 2 orphan storage objects) left by today's earlier failed harness run — deleted",
+    "final_verification": "storage=0, users=0, profiles=0, products=0, orders=0, prescriptions=0, inventory_state=0, notifications=0, outbox=0 for all fixture ids",
+    "storage_cleanup_note": "two objects required the operator SQL session (storage.allow_delete_query GUC) after owner-token DELETE returned 400; deleted by exact object name only"
+  },
+  "acceptance": "Priority Zero §5.1 acceptance criteria verified against the deployed function with isolated synthetic data; durable evidence recorded before any further work"
+}

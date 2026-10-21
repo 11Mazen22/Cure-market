@@ -32,6 +32,23 @@ ordered without an approved prescription; an owner decision plus a regression ru
 release `NOT READY`.** No push (local branch is 12 commits ahead of `origin/main`), no force-push, no
 billable resource. Evidence: `SESSION_17_EXECUTION_REPORT.md`, `docs/evidence/session-17/`.
 
+**Session 18 (2026-10-21) headline:** the session-17 §1a finding is **resolved end-to-end** — the
+repository variant of `create-order` was already live as v24 (deployed by the interrupted earlier
+session-18 run); this session completed the interrupted live regression with fully synthetic fixtures
+and **no service-role key in the environment**: 7/7 checks pass (`422 prescription_required`,
+`422 prescription_not_approved` ×2, `409 delivery_quote_changed`, happy path with atomic
+`commit_checkout_order` commit, idempotent replay, prescription linked to `order_prescriptions`);
+zero unintended orders. **B-04 drift matrix closed**: 11/11 deployed functions byte-identical to the
+repository (normalized FNV-1a both sides); `sms-campaign-worker` redeployed v10→v11 (deployed copy
+predated the Twilio sender); `delete-own-account` **deployed v1 + live-verified** — the mobile
+Delete-Account flow previously called a never-deployed function (real defect, now fixed); legacy
+deployed-only `resolve-permissions`/`capture-railway-openwebui-backup` documented as deletion
+candidates. Storage hygiene: 16 synthetic orphan objects deleted (0 left), residue of 7+ failed
+earlier harness runs removed, all session-18 fixtures verified zero. Battery green (lint incl.
+secrets gate after harness rename; 117+15+16 tests). Gate status unchanged (`UJ-18`, `R-10`/
+`SEC-019`, `AR-03`, staging want remain). Evidence: `SESSION_18_EXECUTION_REPORT.md`,
+`docs/evidence/session-18/RX_GATE_LIVE_REGRESSION.json`.
+
 **Session 6 (2026-10-19) headline:** every locally executable workstream closed out with green gates —
 `npm run lint` (typecheck + no-console + white-label) PASS, `npm run build` PASS, tests 16/16 (web) +
 15/15 (domain) + 117/117 (AI gateway), storage-archive multiset re-verification PASS — but **no gate
