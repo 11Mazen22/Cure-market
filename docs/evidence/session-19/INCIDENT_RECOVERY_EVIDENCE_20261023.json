@@ -1,0 +1,578 @@
+{
+  "audit_rows": [
+    {
+      "action": "prescription_reviewed",
+      "admin_id": "600b2a79-e716-40b0-b36a-949ff766e7bd",
+      "created_at": "2026-09-04T13:38:58.378+00:00",
+      "details": {
+        "adminEmail": "salamabaraa34@gmail.com",
+        "decision": "approved",
+        "prescriptionId": "e9ccd8c3-611c-4cf3-951e-29f24e46528a"
+      },
+      "id": "31543a1c-09cb-4605-a6ef-64146841c205",
+      "target_user_id": "c9ca0ba9-f4c8-41a4-98ce-64b0394ccac2"
+    },
+    {
+      "action": "prescription_reviewed",
+      "admin_id": "600b2a79-e716-40b0-b36a-949ff766e7bd",
+      "created_at": "2026-09-04T13:39:04.176+00:00",
+      "details": {
+        "adminEmail": "salamabaraa34@gmail.com",
+        "decision": "approved",
+        "prescriptionId": "0745a482-d426-442d-a1da-fdb8d757fd6a"
+      },
+      "id": "7792f14d-dc53-46b5-9b8c-4fc9725e4e3f",
+      "target_user_id": "c9ca0ba9-f4c8-41a4-98ce-64b0394ccac2"
+    },
+    {
+      "action": "prescription_reviewed",
+      "admin_id": "df4c117e-38af-44a3-a227-77c883b74c10",
+      "created_at": "2026-09-04T14:07:56.41+00:00",
+      "details": {
+        "adminEmail": "youssefengineer1300@gmail.com",
+        "decision": "approved",
+        "prescriptionId": "1dcfe734-fa95-4379-a16b-714a1e7b6a13"
+      },
+      "id": "cc6a1364-943f-477f-9e86-e93cf13c2c08",
+      "target_user_id": "742ea034-3051-451e-a156-a871e56c357c"
+    },
+    {
+      "action": "prescription_reviewed",
+      "admin_id": "600b2a79-e716-40b0-b36a-949ff766e7bd",
+      "created_at": "2026-10-04T16:09:04.764789+00:00",
+      "details": {
+        "adminEmail": "salamabaraa34@gmail.com",
+        "decision": "approved",
+        "prescriptionId": "e185de5d-5f16-4f9b-add0-225cb5385d5e"
+      },
+      "id": "a2779e61-8212-4e03-b4bd-e707f7d6b701",
+      "target_user_id": "5042aa1c-390b-40e3-a56b-edac1a5e76f6"
+    },
+    {
+      "action": "prescription_reviewed",
+      "admin_id": "600b2a79-e716-40b0-b36a-949ff766e7bd",
+      "created_at": "2026-10-04T16:09:50.150776+00:00",
+      "details": {
+        "adminEmail": "salamabaraa34@gmail.com",
+        "decision": "rejected",
+        "prescriptionId": "fdd802d4-4efe-4a72-a287-daf220dfb94d",
+        "rejectionReason": "┘ç╪░╪º ┘ä┘è╪│ ╪│╪¿╪¿"
+      },
+      "id": "7f1f789f-38c4-414d-ae7d-349351ad6464",
+      "target_user_id": "ac0aa357-9568-4fd1-b00d-479e9f900e72"
+    },
+    {
+      "action": "prescription_reviewed",
+      "admin_id": "600b2a79-e716-40b0-b36a-949ff766e7bd",
+      "created_at": "2026-10-04T16:10:32.111749+00:00",
+      "details": {
+        "adminEmail": "salamabaraa34@gmail.com",
+        "decision": "rejected",
+        "prescriptionId": "1556a3f3-0f3e-4e60-8524-a06033c9e91f",
+        "rejectionReason": "┘ç╪░╪º ┘ä┘è╪│ ╪│╪¿╪¿ ┘ê╪º╪╢╪¡ ┘ä┘â┘è ╪º┘é╪¿┘ä"
+      },
+      "id": "0575944b-fd9e-4876-9483-4effc3eeb580",
+      "target_user_id": "ac0aa357-9568-4fd1-b00d-479e9f900e72"
+    }
+  ],
+  "deleted_image_paths_known": [
+    "c9ca0ba9-f4c8-41a4-98ce-64b0394ccac2/e9ccd8c3-611c-4cf3-951e-29f24e46528a/image.jpg",
+    "c9ca0ba9-f4c8-41a4-98ce-64b0394ccac2/0745a482-d426-442d-a1da-fdb8d757fd6a/image.jpg",
+    "742ea034-3051-451e-a156-a871e56c357c/1dcfe734-fa95-4379-a16b-714a1e7b6a13/image.jpg",
+    "f26db07e-4ef6-4d14-bd35-6695a7053796/f46a66f6-52f4-4d32-a539-8558925f7d09/qa-opening-2.jpg",
+    "5042aa1c-390b-40e3-a56b-edac1a5e76f6/e185de5d-5f16-4f9b-add0-225cb5385d5e/image-de61f187-2b7e-4f7b-8124-d6abd0886b77.jpg"
+  ],
+  "deleted_prescription_ids": [
+    "e9ccd8c3-611c-4cf3-951e-29f24e46528a",
+    "0745a482-d426-442d-a1da-fdb8d757fd6a",
+    "fdd802d4-4efe-4a72-a287-daf220dfb94d",
+    "1556a3f3-0f3e-4e60-8524-a06033c9e91f",
+    "1dcfe734-fa95-4379-a16b-714a1e7b6a13",
+    "f46a66f6-52f4-4d32-a539-8558925f7d09",
+    "e185de5d-5f16-4f9b-add0-225cb5385d5e"
+  ],
+  "generated_at": "2026-10-23T00:54:09.123115+00:00",
+  "incident": "cleanup-tagged-run.mjs s18-98042aff deleted ALL 7 prescriptions + 7 review-history rows; table now empty",
+  "owner_accounts": [
+    {
+      "created": "2026-07-05",
+      "email": "abdelbakey.ibrahem15@gmail.com",
+      "id": "c9ca0ba9-f4c8-41a4-98ce-64b0394ccac2"
+    },
+    {
+      "created": "2026-09-09",
+      "email": "mazenshazly011@gmail.com",
+      "id": "5042aa1c-390b-40e3-a56b-edac1a5e76f6"
+    },
+    {
+      "created": "2026-05-22",
+      "email": "mazenshazly890@gmail.com",
+      "id": "ac0aa357-9568-4fd1-b00d-479e9f900e72"
+    },
+    {
+      "created": "2026-09-25",
+      "email": "qa.release.customer.20260925@example.com",
+      "id": "f26db07e-4ef6-4d14-bd35-6695a7053796"
+    },
+    {
+      "created": "2026-09-03",
+      "email": "shazlymazen802@gmail.com",
+      "id": "742ea034-3051-451e-a156-a871e56c357c"
+    }
+  ],
+  "submission_notifications": [
+    {
+      "created_at": "2026-08-28T01:34:37.341+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "fdd802d4-4efe-4a72-a287-daf220dfb94d"
+      },
+      "id": "f3de7294-174b-4ce8-82bf-1bd988bf157b",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "c9ca0ba9-f4c8-41a4-98ce-64b0394ccac2"
+    },
+    {
+      "created_at": "2026-08-28T01:34:37.341+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "fdd802d4-4efe-4a72-a287-daf220dfb94d"
+      },
+      "id": "4de6c05a-eaeb-40ef-8adc-5122c916bbb2",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "600b2a79-e716-40b0-b36a-949ff766e7bd"
+    },
+    {
+      "created_at": "2026-08-28T01:34:37.341+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "fdd802d4-4efe-4a72-a287-daf220dfb94d"
+      },
+      "id": "af9fd6aa-9543-4fb9-81ff-cb8581816859",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "8d0e7632-80c1-4cf8-9729-f82923c14f59"
+    },
+    {
+      "created_at": "2026-08-28T01:34:37.341+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "fdd802d4-4efe-4a72-a287-daf220dfb94d"
+      },
+      "id": "360d5c70-78ef-4e74-9532-41dbb9aabbaf",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "07c90a31-fd17-4650-aaba-59bef01513a8"
+    },
+    {
+      "created_at": "2026-08-28T01:34:37.341+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "fdd802d4-4efe-4a72-a287-daf220dfb94d"
+      },
+      "id": "9395304c-0061-4d70-ad11-a7bda9b679b0",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "df4c117e-38af-44a3-a227-77c883b74c10"
+    },
+    {
+      "created_at": "2026-08-28T01:34:51.031+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "1556a3f3-0f3e-4e60-8524-a06033c9e91f"
+      },
+      "id": "906f7e6b-ed7a-4368-9aef-f8831b5ae23f",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "07c90a31-fd17-4650-aaba-59bef01513a8"
+    },
+    {
+      "created_at": "2026-08-28T01:34:51.031+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "1556a3f3-0f3e-4e60-8524-a06033c9e91f"
+      },
+      "id": "2869f7d4-89e8-4454-b5ea-184ae737e1d6",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "c9ca0ba9-f4c8-41a4-98ce-64b0394ccac2"
+    },
+    {
+      "created_at": "2026-08-28T01:34:51.031+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "1556a3f3-0f3e-4e60-8524-a06033c9e91f"
+      },
+      "id": "d07d36d3-59f0-436f-b8b6-dabbddb6aea3",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "df4c117e-38af-44a3-a227-77c883b74c10"
+    },
+    {
+      "created_at": "2026-08-28T01:34:51.031+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "1556a3f3-0f3e-4e60-8524-a06033c9e91f"
+      },
+      "id": "7fef57c8-3c3c-4ee7-8b54-d447dc329860",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "8d0e7632-80c1-4cf8-9729-f82923c14f59"
+    },
+    {
+      "created_at": "2026-08-28T01:34:51.031+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "1556a3f3-0f3e-4e60-8524-a06033c9e91f"
+      },
+      "id": "a20d2039-0eb7-4c95-86c5-3c63120ab4d9",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "600b2a79-e716-40b0-b36a-949ff766e7bd"
+    },
+    {
+      "created_at": "2026-09-04T12:04:46.7+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "0745a482-d426-442d-a1da-fdb8d757fd6a"
+      },
+      "id": "08b11628-3039-47d9-b1c9-ce3ca393886a",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "df4c117e-38af-44a3-a227-77c883b74c10"
+    },
+    {
+      "created_at": "2026-09-04T12:04:46.7+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "0745a482-d426-442d-a1da-fdb8d757fd6a"
+      },
+      "id": "29117cff-101c-4dce-ab92-36a287894a16",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "07c90a31-fd17-4650-aaba-59bef01513a8"
+    },
+    {
+      "created_at": "2026-09-04T12:04:46.7+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "0745a482-d426-442d-a1da-fdb8d757fd6a"
+      },
+      "id": "74ad7a2e-4ab3-4948-9097-a6760a4252f9",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "8d0e7632-80c1-4cf8-9729-f82923c14f59"
+    },
+    {
+      "created_at": "2026-09-04T12:04:46.7+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "0745a482-d426-442d-a1da-fdb8d757fd6a"
+      },
+      "id": "edc689ec-034c-4a75-b71e-8da5aeb7d054",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "c9ca0ba9-f4c8-41a4-98ce-64b0394ccac2"
+    },
+    {
+      "created_at": "2026-09-04T12:04:46.7+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "0745a482-d426-442d-a1da-fdb8d757fd6a"
+      },
+      "id": "00b5baac-9709-4d20-a764-1227eb24d707",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "600b2a79-e716-40b0-b36a-949ff766e7bd"
+    },
+    {
+      "created_at": "2026-09-04T12:05:14.306+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "e9ccd8c3-611c-4cf3-951e-29f24e46528a"
+      },
+      "id": "8756b2f3-5bfb-43ab-9589-e5c29a41d8f4",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "c9ca0ba9-f4c8-41a4-98ce-64b0394ccac2"
+    },
+    {
+      "created_at": "2026-09-04T12:05:14.306+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "e9ccd8c3-611c-4cf3-951e-29f24e46528a"
+      },
+      "id": "e320b86a-0794-41c8-b9fd-1cde091099c6",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "07c90a31-fd17-4650-aaba-59bef01513a8"
+    },
+    {
+      "created_at": "2026-09-04T12:05:14.306+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "e9ccd8c3-611c-4cf3-951e-29f24e46528a"
+      },
+      "id": "0e56b08c-6bc3-4c2f-a642-79dc58bf8cae",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "df4c117e-38af-44a3-a227-77c883b74c10"
+    },
+    {
+      "created_at": "2026-09-04T12:05:14.306+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "e9ccd8c3-611c-4cf3-951e-29f24e46528a"
+      },
+      "id": "30445d19-98b9-439d-ab7d-3683b108826d",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "600b2a79-e716-40b0-b36a-949ff766e7bd"
+    },
+    {
+      "created_at": "2026-09-04T12:05:14.306+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "e9ccd8c3-611c-4cf3-951e-29f24e46528a"
+      },
+      "id": "84e75f4a-3015-4572-8f1e-5f56d00cfedf",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "8d0e7632-80c1-4cf8-9729-f82923c14f59"
+    },
+    {
+      "created_at": "2026-09-04T13:38:58.374+00:00",
+      "data": {
+        "decision": "approved",
+        "kind": "prescription",
+        "prescriptionId": "e9ccd8c3-611c-4cf3-951e-29f24e46528a"
+      },
+      "id": "3094f45b-0bc6-4336-a969-88436c0b5fba",
+      "title": "╪¬┘à ╪¬╪ú┘â┘è╪» ┘ê╪╡┘ü╪¬┘â ╪º┘ä╪╖╪¿┘è╪⌐",
+      "type": "health",
+      "user_id": "c9ca0ba9-f4c8-41a4-98ce-64b0394ccac2"
+    },
+    {
+      "created_at": "2026-09-04T13:39:04.155+00:00",
+      "data": {
+        "decision": "approved",
+        "kind": "prescription",
+        "prescriptionId": "0745a482-d426-442d-a1da-fdb8d757fd6a"
+      },
+      "id": "25544e0e-f73f-435f-9e11-e46127f310a9",
+      "title": "╪¬┘à ╪¬╪ú┘â┘è╪» ┘ê╪╡┘ü╪¬┘â ╪º┘ä╪╖╪¿┘è╪⌐",
+      "type": "health",
+      "user_id": "c9ca0ba9-f4c8-41a4-98ce-64b0394ccac2"
+    },
+    {
+      "created_at": "2026-09-04T13:40:20.813+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "1dcfe734-fa95-4379-a16b-714a1e7b6a13"
+      },
+      "id": "6c25c9d2-e4e4-4839-bcb8-6a43df39ed55",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "07c90a31-fd17-4650-aaba-59bef01513a8"
+    },
+    {
+      "created_at": "2026-09-04T13:40:20.813+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "1dcfe734-fa95-4379-a16b-714a1e7b6a13"
+      },
+      "id": "d3c583b3-3320-4b3a-8c78-207eed6b7034",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "600b2a79-e716-40b0-b36a-949ff766e7bd"
+    },
+    {
+      "created_at": "2026-09-04T13:40:20.813+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "1dcfe734-fa95-4379-a16b-714a1e7b6a13"
+      },
+      "id": "4dac6524-061e-4c5c-be41-f47df046567a",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "8d0e7632-80c1-4cf8-9729-f82923c14f59"
+    },
+    {
+      "created_at": "2026-09-04T13:40:20.813+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "1dcfe734-fa95-4379-a16b-714a1e7b6a13"
+      },
+      "id": "f0a58390-5070-4f8d-8f59-2d31a514a35f",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "c9ca0ba9-f4c8-41a4-98ce-64b0394ccac2"
+    },
+    {
+      "created_at": "2026-09-04T13:40:20.813+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "1dcfe734-fa95-4379-a16b-714a1e7b6a13"
+      },
+      "id": "d495e99c-6658-45a1-b851-2dcd975b6ed6",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "df4c117e-38af-44a3-a227-77c883b74c10"
+    },
+    {
+      "created_at": "2026-09-04T14:07:56.213+00:00",
+      "data": {
+        "decision": "approved",
+        "kind": "prescription",
+        "prescriptionId": "1dcfe734-fa95-4379-a16b-714a1e7b6a13"
+      },
+      "id": "ad0987d7-f711-4655-aa34-dab51fbb29d6",
+      "title": "╪¬┘à ╪¬╪ú┘â┘è╪» ┘ê╪╡┘ü╪¬┘â ╪º┘ä╪╖╪¿┘è╪⌐",
+      "type": "health",
+      "user_id": "742ea034-3051-451e-a156-a871e56c357c"
+    },
+    {
+      "created_at": "2026-10-04T16:06:27.648614+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "e185de5d-5f16-4f9b-add0-225cb5385d5e"
+      },
+      "id": "8f590873-5271-43b5-882d-b3c2778c326d",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "df4c117e-38af-44a3-a227-77c883b74c10"
+    },
+    {
+      "created_at": "2026-10-04T16:06:27.648614+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "e185de5d-5f16-4f9b-add0-225cb5385d5e"
+      },
+      "id": "2fe99e78-2e52-4fa9-8628-b2fd4ea5f115",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "07c90a31-fd17-4650-aaba-59bef01513a8"
+    },
+    {
+      "created_at": "2026-10-04T16:06:27.648614+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "e185de5d-5f16-4f9b-add0-225cb5385d5e"
+      },
+      "id": "5be51b07-a0e4-4665-90ff-63669b6558b2",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "600b2a79-e716-40b0-b36a-949ff766e7bd"
+    },
+    {
+      "created_at": "2026-10-04T16:06:27.648614+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "e185de5d-5f16-4f9b-add0-225cb5385d5e"
+      },
+      "id": "88cc3333-4963-4b04-aa9d-ca70ccf8825b",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "8d0e7632-80c1-4cf8-9729-f82923c14f59"
+    },
+    {
+      "created_at": "2026-10-04T16:06:27.648614+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "e185de5d-5f16-4f9b-add0-225cb5385d5e"
+      },
+      "id": "c4297be8-75b0-4a8d-a0ed-0a6317274d4d",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "c9ca0ba9-f4c8-41a4-98ce-64b0394ccac2"
+    },
+    {
+      "created_at": "2026-10-04T16:06:27.648614+00:00",
+      "data": {
+        "kind": "prescription_submitted",
+        "prescriptionId": "e185de5d-5f16-4f9b-add0-225cb5385d5e"
+      },
+      "id": "002a5247-496f-4072-874e-5742dc25c39a",
+      "title": "┘ê╪╡┘ü╪⌐ ╪╖╪¿┘è╪⌐ ╪¼╪»┘è╪»╪⌐ ┘ä┘ä┘à╪▒╪º╪¼╪╣╪⌐",
+      "type": "health",
+      "user_id": "fa77bf60-6fbf-4952-8879-afd202c25e52"
+    },
+    {
+      "created_at": "2026-10-04T16:09:04.560875+00:00",
+      "data": {
+        "decision": "approved",
+        "kind": "prescription",
+        "prescriptionId": "e185de5d-5f16-4f9b-add0-225cb5385d5e"
+      },
+      "id": "cf77f9ae-9c33-462e-895e-f65c85fe832e",
+      "title": "╪¬┘à ╪¬╪ú┘â┘è╪» ┘ê╪╡┘ü╪¬┘â ╪º┘ä╪╖╪¿┘è╪⌐",
+      "type": "health",
+      "user_id": "5042aa1c-390b-40e3-a56b-edac1a5e76f6"
+    },
+    {
+      "created_at": "2026-10-04T16:09:50.110638+00:00",
+      "data": {
+        "decision": "rejected",
+        "kind": "prescription",
+        "prescriptionId": "fdd802d4-4efe-4a72-a287-daf220dfb94d"
+      },
+      "id": "2cac7c26-38cb-48ae-b2c4-10c28d776e96",
+      "title": "╪¬╪¡╪¬╪º╪¼ ┘ê╪╡┘ü╪¬┘â ╪º┘ä╪╖╪¿┘è╪⌐ ╪Ñ┘ä┘ë ╪º┘å╪¬╪¿╪º┘ç",
+      "type": "health",
+      "user_id": "ac0aa357-9568-4fd1-b00d-479e9f900e72"
+    },
+    {
+      "created_at": "2026-10-04T16:10:32.178678+00:00",
+      "data": {
+        "decision": "rejected",
+        "kind": "prescription",
+        "prescriptionId": "1556a3f3-0f3e-4e60-8524-a06033c9e91f"
+      },
+      "id": "749652c4-c33f-4d57-be1d-76781c84a79c",
+      "title": "╪¬╪¡╪¬╪º╪¼ ┘ê╪╡┘ü╪¬┘â ╪º┘ä╪╖╪¿┘è╪⌐ ╪Ñ┘ä┘ë ╪º┘å╪¬╪¿╪º┘ç",
+      "type": "health",
+      "user_id": "ac0aa357-9568-4fd1-b00d-479e9f900e72"
+    }
+  ],
+  "surviving_storage_objects": [
+    {
+      "created_at": "2026-10-04T14:53:20.854883+00:00",
+      "mimetype": "image/jpeg",
+      "name": "f26db07e-4ef6-4d14-bd35-6695a7053796/f46a66f6-52f4-4d32-a539-8558925f7d09/qa-opening-2.jpg",
+      "size": "12576"
+    },
+    {
+      "created_at": "2026-10-04T16:06:27.175471+00:00",
+      "mimetype": "image/jpeg",
+      "name": "5042aa1c-390b-40e3-a56b-edac1a5e76f6/e185de5d-5f16-4f9b-add0-225cb5385d5e/image-de61f187-2b7e-4f7b-8124-d6abd0886b77.jpg",
+      "size": "3251419"
+    },
+    {
+      "created_at": "2026-10-23T00:38:04.51344+00:00",
+      "mimetype": "image/jpeg",
+      "name": "7c515159-77b2-4dcb-8c2f-9de99d90b453/4b1ee614-5954-48ba-9cd8-2e5716291ff6/s18-98042aff-rx.jpg",
+      "size": "53"
+    },
+    {
+      "created_at": "2026-10-23T00:38:06.967917+00:00",
+      "mimetype": "image/jpeg",
+      "name": "7c515159-77b2-4dcb-8c2f-9de99d90b453/8d0ae8c0-182c-4d53-abe7-450dc45acfed/s18-98042aff-rx2.jpg",
+      "size": "30"
+    }
+  ],
+  "unrecoverable_fields": [
+    "name",
+    "dose",
+    "refills",
+    "next_refill",
+    "doctor",
+    "rx_number",
+    "original_pharmacy",
+    "is_controlled",
+    "dea_schedule",
+    "submission_source",
+    "updated_at",
+    "image_integrity_status"
+  ]
+}

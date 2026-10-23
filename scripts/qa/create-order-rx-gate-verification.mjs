@@ -90,7 +90,9 @@ async function svcInsert(table, row) {
 async function svcDelete(table, column, values) {
   if (!values.length) return [];
   const filter = `${column}=in.(${values.map((v) => `"${v}"`).join(',')})`;
-  return http('DELETE', `/rest/v1/${table}?${filter}`, { headers: serviceHeaders });
+  const r = await http('DELETE', `/rest/v1/${table}?${filter}`, { headers: serviceHeaders });
+  // Keep the failure body so cleanup diagnostics point at the real blocker.
+  return r.status >= 300 ? { status: r.status, table, detail: r.text.slice(0, 300) } : r.status;
 }
 
 async function cleanup() {
@@ -321,6 +323,18 @@ async function main() {
     const reservationId = reserve.json?.reservation_id;
     fixtures.reservationIds.push(reservationId);
 
+    // Match the live delivery quote the server will compute (zone fee can be
+    // surging; expectedPricing must match it exactly or the checkout 409s).
+    const zoneProbe = await http('POST', '/rest/v1/rpc/resolve_delivery_zone', {
+      token: userToken,
+      headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+      body: { p_lat: FIXTURE_COORDS.lat, p_lng: FIXTURE_COORDS.lng, p_subtotal: 20 },
+    });
+    const zoneRow = Array.isArray(zoneProbe.json) ? zoneProbe.json[0] : null;
+    if (!zoneRow) throw new Error(`fixture coordinates do not resolve a delivery zone: ${zoneProbe.text.slice(0, 160)}`);
+    const shippingFee = Math.round(Number(zoneRow.effective_fee) * 100) / 100;
+    const happyPricing = { subtotal: 20, discount: 0, tax: 0, shipping: shippingFee, total: (20 + shippingFee) };
+
     const idemKey = `${runId}-order-key-${Math.random().toString(16).slice(2, 10)}`;
     const happy = await http('POST', '/functions/v1/create-order', {
       token: userToken,
@@ -328,9 +342,9 @@ async function main() {
       body: {
         idempotencyKey: idemKey,
         customer: { userId: customer.uid, email: `${runId}.cust@qa.invalid`, fullName: `${RUN} Cust`, phone: '+201000000001' },
-        address: { formatted: `${RUN} St, Cairo`, city: 'Cairo', streetLine: `${RUN} St`, lat: 30.5, lng: 32.0 },
+        address: { formatted: `${RUN} St, Cairo`, city: 'Cairo', streetLine: `${RUN} St`, ...FIXTURE_COORDS },
         payment: { method: 'cod', label: 'Cash on delivery' },
-        expectedPricing: { subtotal: 20, discount: 0, tax: 0, shipping: 0, total: 20 },
+        expectedPricing: happyPricing,
         cartLines: [{ productId: otcProductId, quantity: 2, unitPrice: 10, name: `${RUN} OTC`, reservationId }],
         prescriptionIds: [prescriptionId],
       },
@@ -377,7 +391,7 @@ async function main() {
           customer: { userId: customer.uid, fullName: `${RUN} Cust`, phone: '+201000000001' },
           address: { formatted: `${RUN} St, Cairo`, city: 'Cairo', streetLine: `${RUN} St`, ...FIXTURE_COORDS },
           payment: { method: 'cod', label: 'Cash on delivery' },
-          expectedPricing: { subtotal: 20, discount: 0, tax: 0, shipping: 0, total: 20 },
+          expectedPricing: happyPricing,
           cartLines: [{ productId: otcProductId, quantity: 2, unitPrice: 10, name: `${RUN} OTC`, reservationId }],
           prescriptionIds: [prescriptionId],
         },
