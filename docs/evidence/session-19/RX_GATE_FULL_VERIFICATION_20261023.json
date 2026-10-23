@@ -1,5 +1,5 @@
 {
-  "run": "s19-787ef8e9",
+  "run": "s19-d38e8cf8",
   "tests": [
     {
       "test": "T2-forged-prescription-rejected",
@@ -19,7 +19,7 @@
     {
       "test": "T4-happy-path-order-created",
       "outcome": "PASS",
-      "note": "200 order 0fd2a0c7-6952-4fbe-bcdf-8fdbd643321e (server total: 38.75)"
+      "note": "200 order 8852a16f-6ea8-4b73-985f-c7e8470a7ef6 (server total: 38.75)"
     },
     {
       "test": "T4-order-row-authoritative",
@@ -45,6 +45,11 @@
       "test": "T5-idempotent-replay",
       "outcome": "PASS",
       "note": "same order id replayed, no duplicate"
+    },
+    {
+      "test": "T6-admin-order-transitions",
+      "outcome": "PASS",
+      "note": "customer 403 insufficient_privilege; pharmacist pending→payment_pending (hop) →preparing (multi-hop), history rows written, then cancelled out of the fulfillmen"
     },
     {
       "test": "cleanup-verification",

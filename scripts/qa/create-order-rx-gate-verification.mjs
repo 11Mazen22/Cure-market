@@ -403,6 +403,52 @@ async function main() {
       } else {
         fail('T5-idempotent-replay', `HTTP ${replay.status}: ${replay.text.slice(0, 160)}`);
       }
+
+      // T6 — admin lifecycle spot-check (Orders): canonical transitions via
+      // admin_transition_order as a pharmacist (the lowest staff tier the
+      // gate accepts): a single hop (pending → payment_pending), a multi-hop
+      // (payment_pending → preparing, resolved by _order_status_path), the
+      // customer rejection, and the history rows. The order is then cancelled
+      // out of the fulfillment-lock band so the cleaner can unlink evidence.
+      const custTransition = await http('POST', '/rest/v1/rpc/admin_transition_order', {
+        token: userToken,
+        headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+        body: { p_order_id: orderId, p_next_status: 'confirmed' },
+      });
+      const tr1 = await http('POST', '/rest/v1/rpc/admin_transition_order', {
+        token: pharmacist.accessToken,
+        headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+        body: { p_order_id: orderId, p_next_status: 'payment_pending' },
+      });
+      const tr2 = await http('POST', '/rest/v1/rpc/admin_transition_order', {
+        token: pharmacist.accessToken,
+        headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+        body: { p_order_id: orderId, p_next_status: 'preparing' },
+      });
+      const ordAfter = await http('GET', `/rest/v1/orders?id=eq.${orderId}&select=status`, { headers: serviceHeaders });
+      const hist = await http('GET', `/rest/v1/order_status_history?order_id=eq.${orderId}&select=previous_status,new_status`, { headers: serviceHeaders });
+      const custBlocked = custTransition.status >= 400 && custTransition.text.includes('insufficient_privilege');
+      const staffMoved = tr1.status === 200 && tr2.status === 200 && ordAfter.json?.[0]?.status === 'preparing';
+      const histWritten = Array.isArray(hist.json)
+        && hist.json.some((h) => h.new_status === 'payment_pending')
+        && hist.json.some((h) => h.new_status === 'preparing');
+      // Leave the fulfillment-lock band (preparing…out_for_delivery):
+      // admin_transition_order routes 'cancelled' through execute_order_cancellation.
+      const tr3 = await http('POST', '/rest/v1/rpc/admin_transition_order', {
+        token: pharmacist.accessToken,
+        headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+        body: { p_order_id: orderId, p_next_status: 'cancelled' },
+      });
+      const cancelledOut = tr3.status === 200;
+      if (custBlocked && staffMoved && histWritten && cancelledOut) {
+        pass('T6-admin-order-transitions', 'customer 403 insufficient_privilege; pharmacist pending→payment_pending (hop) →preparing (multi-hop), history rows written, then cancelled out of the fulfillment lock');
+      } else {
+        fail('T6-admin-order-transitions',
+          `cust403=${custBlocked} (HTTP ${custTransition.status} ${custTransition.text.slice(0, 90)})`
+          + ` tr1=${tr1.status} tr2=${tr2.status} statusAfter=${JSON.stringify(ordAfter.json)}`
+          + ` hist=${JSON.stringify(hist.json ?? hist.text.slice(0, 90))}`
+          + ` cancel=${tr3.status} ${tr3.text.slice(0, 90)}`);
+      }
     } else {
       fail('T4-happy-path-order-created', `HTTP ${happy.status}: ${happy.text.slice(0, 200)}`);
     }
