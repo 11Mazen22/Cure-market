@@ -1,0 +1,65 @@
+{
+  "run": "s19-787ef8e9",
+  "tests": [
+    {
+      "test": "T2-forged-prescription-rejected",
+      "outcome": "PASS",
+      "note": "422 prescription_not_approved for a foreign id"
+    },
+    {
+      "test": "T3-pending-prescription-rejected",
+      "outcome": "PASS",
+      "note": "422 prescription_not_approved for own unapproved prescription"
+    },
+    {
+      "test": "T1-prescription-required",
+      "outcome": "PASS",
+      "note": "422 prescription_required with no prescription supplied"
+    },
+    {
+      "test": "T4-happy-path-order-created",
+      "outcome": "PASS",
+      "note": "200 order 0fd2a0c7-6952-4fbe-bcdf-8fdbd643321e (server total: 38.75)"
+    },
+    {
+      "test": "T4-order-row-authoritative",
+      "outcome": "PASS",
+      "note": "pending / subtotal 20.00 / branch resolved"
+    },
+    {
+      "test": "T4-order-items-written",
+      "outcome": "PASS",
+      "note": "1 line, qty 2"
+    },
+    {
+      "test": "T4-prescription-linked",
+      "outcome": "PASS",
+      "note": "approved prescription linked into order_prescriptions"
+    },
+    {
+      "test": "T4-inventory-committed",
+      "outcome": "PASS",
+      "note": "reservation committed against the order inside the transaction"
+    },
+    {
+      "test": "T5-idempotent-replay",
+      "outcome": "PASS",
+      "note": "same order id replayed, no duplicate"
+    },
+    {
+      "test": "cleanup-verification",
+      "outcome": "PASS",
+      "note": "every fixture table returned <300 for deletion"
+    }
+  ],
+  "cleanup": {
+    "storageObjects": [
+      400,
+      400
+    ],
+    "authUsersPerUser": [
+      200,
+      200
+    ]
+  }
+}

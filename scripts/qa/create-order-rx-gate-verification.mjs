@@ -51,7 +51,7 @@ if (!SUPABASE_URL || !anonKey || !serviceKey) {
   process.exit(2);
 }
 
-const RUN = 's18-' + Math.random().toString(16).slice(2, 10);
+const RUN = 's19-' + Math.random().toString(16).slice(2, 10);
 const tests = [];
 const fixtures = { productIds: [], productRowIds: [], users: [], orderIds: [], reservationIds: [], prescriptionIds: [], storageObjects: [], profiles: [] };
 const record = (name, status, detail) => tests.push({ name, status, detail });
@@ -109,8 +109,8 @@ async function cleanup() {
   // commit_inventory keeps rows referenced by stock_movements — delete movements first where reservation-tagged.
   out.inventory_reservations = (await svcDelete('inventory_reservations', 'id', fixtures.reservationIds)).status;
   out.stock_movements = (await svcDelete('stock_movements', 'reservation_id', fixtures.reservationIds)).status;
-  out.prescriptions = (await svcDelete('prescriptions', 'id', fixtures.prescriptionIds)).status;
   out.prescriptionReviewHistory = (await svcDelete('prescription_review_history', 'prescription_id', fixtures.prescriptionIds)).status;
+  out.prescriptions = (await svcDelete('prescriptions', 'id', fixtures.prescriptionIds)).status;
   out.storageObjects = [];
   for (const path of fixtures.storageObjects) {
     const r = await http('DELETE', `/storage/v1/object/prescriptions/${path.split('/').map(encodeURIComponent).join('/')}`, { headers: serviceHeaders });
@@ -311,7 +311,7 @@ async function main() {
       token: userToken,
       headers: { apikey: anonKey, 'Content-Type': 'application/json', Prefer: 'return=representation' },
       body: {
-        p_product_id: otcProductId,
+        p_product_id: rxProductId,
         p_quantity: 2,
         p_reservation_kind: 'cart',
         p_reservation_ref: `${runId}-cart`,
@@ -345,7 +345,7 @@ async function main() {
         address: { formatted: `${RUN} St, Cairo`, city: 'Cairo', streetLine: `${RUN} St`, ...FIXTURE_COORDS },
         payment: { method: 'cod', label: 'Cash on delivery' },
         expectedPricing: happyPricing,
-        cartLines: [{ productId: otcProductId, quantity: 2, unitPrice: 10, name: `${RUN} OTC`, reservationId }],
+        cartLines: [{ productId: rxProductId, quantity: 2, unitPrice: 10, name: `${RUN} OTC`, reservationId }],
         prescriptionIds: [prescriptionId],
       },
     });
@@ -367,11 +367,13 @@ async function main() {
       if (items.json?.length === 1 && items.json[0].quantity === 2) pass('T4-order-items-written', '1 line, qty 2');
       else fail('T4-order-items-written', JSON.stringify(items.json ?? items.text.slice(0, 160)));
 
-      const links = await http('GET', `/rest/v1/order_prescriptions?order_id=eq.${orderId}&select=prescription_id`, { headers: serviceHeaders });
+      const links = await http('GET', `/rest/v1/order_prescriptions?order_id=eq.${orderId}&select=prescription_id,order_id`, { headers: serviceHeaders });
       if (Array.isArray(links.json) && links.json.some((l) => l.prescription_id === prescriptionId)) {
         pass('T4-prescription-linked', 'approved prescription linked into order_prescriptions');
       } else {
-        fail('T4-prescription-linked', JSON.stringify(links.json ?? links.text.slice(0, 160)));
+        // Diagnostic second look: did the row land under any other order?
+        const byRx = await http('GET', `/rest/v1/order_prescriptions?prescription_id=eq.${prescriptionId}&select=order_id`, { headers: serviceHeaders });
+        fail('T4-prescription-linked', `by-order=${JSON.stringify(links.json)} by-rx=${JSON.stringify(byRx.json)} (expected rx ${prescriptionId})`);
       }
 
       const resv = await http('GET', `/rest/v1/inventory_reservations?id=eq.${reservationId}&select=state,order_id`, { headers: serviceHeaders });
@@ -392,7 +394,7 @@ async function main() {
           address: { formatted: `${RUN} St, Cairo`, city: 'Cairo', streetLine: `${RUN} St`, ...FIXTURE_COORDS },
           payment: { method: 'cod', label: 'Cash on delivery' },
           expectedPricing: happyPricing,
-          cartLines: [{ productId: otcProductId, quantity: 2, unitPrice: 10, name: `${RUN} OTC`, reservationId }],
+          cartLines: [{ productId: rxProductId, quantity: 2, unitPrice: 10, name: `${RUN} OTC`, reservationId }],
           prescriptionIds: [prescriptionId],
         },
       });
