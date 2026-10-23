@@ -19,7 +19,7 @@ operator with confirmation-gated write tools. **The dashboard's headline revenue
 | Admin route | Backend | Money/role notes | Status after this session |
 | :--- | :--- | :--- | :--- |
 | `/admin` | `get_orders_dashboard` RPC | **revenue was wrong (cancelled counted)**; totals leaked to pharmacists | **rewritten on the engine** |
-| `/admin/orders` | `admin_transition_order`, `execute_order_cancellation` | manager+ | unchanged (not re-tested this session — NOT TESTED) |
+| `/admin/orders` | `admin_transition_order`, `execute_order_cancellation` | manager+ | transitions spot-checked live via the rx harness (§4c T6, run `s19-d38e8cf8`: customer 403 `insufficient_privilege`; pharmacist canonical hops pending→payment_pending→preparing incl. the `_order_status_path` multi-hop; history rows written; cancellation routed through `execute_order_cancellation`) — full screen re-test not done |
 | `/admin/special-orders` | `special_order_requests` | shortage notebook; **0 rows in production** | unchanged |
 | `/admin/returns` | `request_return`, `get_return_eligibility` | **0 return_requests in production**; 4 pending refunds live | unchanged (NOT TESTED) |
 | `/admin/products`, `/admin/products/fast-entry` | products table + `search_effective_products` | `products.Stock` diverges from `inventory_state.total` for 6 products | unchanged (data gap reported) |
@@ -194,8 +194,14 @@ Live verification (synthetic tagged fixtures only, cleaned to zero by explicit i
 
 Battery (2026-10-23): `test:shopper-web` **27/27** green · `npm run lint` green (typecheck clean, no
 console statements, edge-handler guard 14/14, no secrets, white-label clean) · `vite build` green
-(✓ built in 2m 32s). Still NOT TESTED in this slice: `/admin/orders` transitions, the returns flow,
-and special orders.
+(✓ built in 2m 32s). **`/admin/orders` transitions were spot-checked live** (rx harness T6, run
+`s19-d38e8cf8`, 11/11): a customer's `admin_transition_order` attempt is rejected
+(403 `insufficient_privilege`); a pharmacist moves the synthetic order pending → `payment_pending`
+(single hop) and payment_pending → `preparing` (multi-hop via `_order_status_path`), the
+`order_status_history` rows (`previous_status`/`new_status`) land, and the order is then cancelled
+out of the fulfillment-lock band — which the DB also proved when the cleaner's later `order_prescriptions`
+delete inside the locked band was stopped by `guard_fulfillment_prescription_link` until the order left
+it. Still NOT TESTED here: the returns flow and special orders (0 production rows).
 
 **Batch inventory, expiry and FEFO** (the last ERP slice of this session):
 
