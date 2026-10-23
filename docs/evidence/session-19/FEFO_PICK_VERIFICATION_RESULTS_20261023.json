@@ -1,0 +1,50 @@
+{
+  "run": "s19-10285a38",
+  "results": [
+    {
+      "test": "T1-reserve-claims",
+      "outcome": "PASS",
+      "note": "claims [s19-10285a38-LOT-A:5 s19-10285a38-LOT-B:2] FEFO-ordered, state total=32 reserved=7 (claims moved nothing)"
+    },
+    {
+      "test": "T2-release-releases-claims",
+      "outcome": "PASS",
+      "note": "reservation released → both claims state=released"
+    },
+    {
+      "test": "T3-checkout-attaches-claims",
+      "outcome": "PASS",
+      "note": "order committed; claim s19-10285a38-LOT-A/4 stamped order_id"
+    },
+    {
+      "test": "T3-staff-surfaces",
+      "outcome": "PASS",
+      "note": "pick list + movement feed for staff; customer lot lists rejected"
+    },
+    {
+      "test": "T4-replay-idempotent",
+      "outcome": "PASS",
+      "note": "replay returns idempotent_replay=true; still exactly 1 claim"
+    },
+    {
+      "test": "T5-cancel-releases-claims",
+      "outcome": "PASS",
+      "note": "customer cancel deployed path: reservation + claim released"
+    },
+    {
+      "test": "T6-writeoff-reconciles",
+      "outcome": "PASS",
+      "note": "write-off claims_released=3, total back to 27; FEFO plan [s19-10285a38-LOT-B:8 s19-10285a38-LOT-C:0], dead lot shows available=0"
+    },
+    {
+      "test": "T7-no-lot-regression",
+      "outcome": "PASS",
+      "note": "reservation on a no-lot product works and creates ZERO claims"
+    },
+    {
+      "test": "cleanup-verification",
+      "outcome": "PASS",
+      "note": "all explicit-id removal paths < 300"
+    }
+  ]
+}
