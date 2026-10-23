@@ -33,6 +33,7 @@ const FinanceCockpit       = lazy(() => import("./admin/FinanceCockpit"));
 const PurchasingManager    = lazy(() => import("./admin/PurchasingManager"));
 const InsuranceManager     = lazy(() => import("./admin/InsuranceManager"));
 const BatchInventoryManager = lazy(() => import("./admin/BatchInventoryManager"));
+const InventoryAdjustments = lazy(() => import("./admin/InventoryAdjustments"));
 const AuditLogPage         = lazy(() => import("./admin/AuditLogPage"));
 const BranchesManager      = lazy(() => import("./admin/BranchesManager"));
 const SuspendedPage        = lazy(() => import("./pages/SuspendedPage"));
@@ -168,6 +169,7 @@ function AppShell() {
             <Route path="purchasing"          element={withSuspense(<ManagerAndAbove><PurchasingManager /></ManagerAndAbove>)} />
             <Route path="insurance"           element={withSuspense(<ManagerAndAbove><InsuranceManager /></ManagerAndAbove>)} />
             <Route path="inventory-batches"   element={withSuspense(<PharmacistAndAbove><BatchInventoryManager /></PharmacistAndAbove>)} />
+            <Route path="inventory-adjustments" element={withSuspense(<PharmacistAndAbove><InventoryAdjustments /></PharmacistAndAbove>)} />
             <Route path="*"                   element={<Navigate to="/admin" replace />} />
           </Route>
 

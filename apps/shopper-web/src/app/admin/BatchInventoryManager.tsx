@@ -23,6 +23,7 @@ import { useLanguage } from "../../contexts/LanguageContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { getSupabaseClient } from "../../lib/supabaseClient";
 import { cn } from "../components/UI";
+import { getOrderPickList, listRecentBatchClaims, type PickList, type RecentBatchClaim } from "../../services/inventoryOpsApi";
 import {
   AdminEmptyState,
   AdminErrorBanner,
@@ -91,6 +92,13 @@ export default function BatchInventoryManager() {
   const [fefoProduct, setFefoProduct] = useState("");
   const [fefoQty, setFefoQty] = useState("");
   const [fefo, setFefo] = useState<FefoPlan | null>(null);
+
+  // FEFO claims (advisory pick allocations riding on reservations) + pick list
+  const [claims, setClaims] = useState<RecentBatchClaim[]>([]);
+  const [claimsBusy, setClaimsBusy] = useState(false);
+  const [claimsError, setClaimsError] = useState("");
+  const [pickOrderId, setPickOrderId] = useState("");
+  const [pickList, setPickList] = useState<PickList | null>(null);
 
   const rpc = useCallback(async (fn: string, body: Record<string, unknown>) => {
     const supabase = getSupabaseClient();
@@ -213,6 +221,38 @@ export default function BatchInventoryManager() {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const loadClaims = useCallback(async () => {
+    setClaimsBusy(true);
+    setClaimsError("");
+    try {
+      setClaims(await listRecentBatchClaims(12));
+    } catch (err) {
+      setClaimsError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setClaimsBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadClaims();
+  }, [loadClaims]);
+
+  const loadPickList = async () => {
+    const orderId = pickOrderId.trim();
+    if (orderId.length < 10) {
+      toast.error(isAr ? "أدخل معرّف الطلب" : "Enter the order id");
+      return;
+    }
+    setClaimsBusy(true);
+    try {
+      setPickList(await getOrderPickList(orderId));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setClaimsBusy(false);
     }
   };
 
@@ -339,6 +379,141 @@ export default function BatchInventoryManager() {
               <p className="text-sm text-slate-400">{isAr ? "جارٍ التحميل…" : "Loading…"}</p>
             ) : (
               <BatchTable rows={report?.expired ?? []} expired={true} />
+            )}
+          </AdminSectionCard>
+        </div>
+
+        <div className="grid gap-5 xl:grid-cols-2">
+          <AdminSectionCard
+            eyebrow={isAr ? "مطالبات الالتقاط (FEFO)" : "FEFO pick claims"}
+            title={isAr ? "أحدث مطالبات التشغيلات" : "Recent batch claims"}
+            description={
+              isAr
+                ? "تُسجَّل عند الحجز كدفتر استشاري لا يحرّك المخزون، وتُفرَج مع الحجز أو الالتزام بالطلب."
+                : "Recorded at reservation as an advisory ledger that never moves stock; released with the reservation or committed to the order."
+            }
+            accent="teal"
+          >
+            {claimsError && <AdminErrorBanner message={claimsError} />}
+            {claimsBusy ? (
+              <p className="text-sm text-slate-400">{isAr ? "جارٍ التحميل…" : "Loading…"}</p>
+            ) : claims.length === 0 ? (
+              <AdminEmptyState
+                title={isAr ? "لا توجد مطالبات" : "No claims yet"}
+                description={
+                  isAr
+                    ? "المطالبات تظهر هنا بمجرد حجز منتج له تشغيلات."
+                    : "Claims appear here as soon as a lot-tracked product is reserved."
+                }
+              />
+            ) : (
+              <div className="overflow-hidden rounded-xl border border-slate-200">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                    <tr>
+                      <th className="px-3 py-2 text-start font-bold">{isAr ? "المنتج" : "Product"}</th>
+                      <th className="px-3 py-2 text-start font-bold">{isAr ? "التشغيلة" : "Lot"}</th>
+                      <th className="px-3 py-2 text-start font-bold">{isAr ? "الانتهاء" : "Expiry"}</th>
+                      <th className="px-3 py-2 text-end font-bold">{isAr ? "من" : "Out of"}</th>
+                      <th className="px-3 py-2 text-end font-bold">{isAr ? "المطالبة" : "Claimed"}</th>
+                      <th className="px-3 py-2 text-start font-bold">{isAr ? "الحالة" : "State"}</th>
+                      <th className="px-3 py-2 text-start font-bold">{isAr ? "الطلب" : "Order"}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {claims.map((c) => (
+                      <tr key={c.id}>
+                        <td className="max-w-[150px] truncate px-3 py-2 font-semibold text-slate-700">{c.product_name ?? c.product_id.slice(0, 8)}</td>
+                        <td className="px-3 py-2 font-mono text-[11px] text-slate-500">{c.lot_code ?? "—"}</td>
+                        <td className="px-3 py-2 text-slate-600">{c.expiry_date ?? "—"}</td>
+                        <td className="px-3 py-2 text-end text-slate-500">{c.lot_quantity ?? "—"}</td>
+                        <td className="px-3 py-2 text-end font-bold text-slate-900">{c.quantity}</td>
+                        <td className="px-3 py-2">
+                          <span
+                            className={cn(
+                              "rounded-md px-1.5 py-0.5 text-[10px] font-bold",
+                              c.state === "active" ? "bg-teal-100 text-teal-800" : "bg-slate-100 text-slate-500",
+                            )}
+                            dir="ltr"
+                          >
+                            {c.state}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 font-mono text-[10px] text-slate-400">
+                          {c.order_id ? c.order_id.slice(0, 8) : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </AdminSectionCard>
+
+          <AdminSectionCard
+            eyebrow={isAr ? "قائمة الالتقاط" : "Pick list"}
+            title={isAr ? "قائمة التقاط طلب" : "Order pick list"}
+            description={
+              isAr
+                ? "افتح التشغيلة الأقرب انتهاءً أولًا؛ المتبقي بعد الالتقاط يفترض التنفيذ الدقيق."
+                : "Open the earliest-expiry lot first; the remainder assumes an exact pick."
+            }
+            accent="sky"
+          >
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+              <AdminFormField
+                label={isAr ? "معرّف الطلب" : "Order id"}
+                value={pickOrderId}
+                onChange={setPickOrderId}
+                placeholder="uuid"
+                dir="ltr"
+              />
+              <button
+                type="button"
+                onClick={() => void loadPickList()}
+                disabled={claimsBusy}
+                className="mt-[22px] inline-flex h-10 items-center justify-center rounded-xl border border-sky-300 bg-white px-4 text-sm font-bold text-sky-700 transition hover:bg-sky-50 disabled:opacity-50"
+              >
+                {isAr ? "استخراج" : "Get list"}
+              </button>
+            </div>
+            {pickList && (
+              <div className="mt-4 space-y-2">
+                {pickList.claims.length === 0 ? (
+                  <AdminEmptyState
+                    title={isAr ? "لا مطالبات لهذا الطلب" : "No claims for this order"}
+                    description={
+                      isAr
+                        ? "طلبات المنتجات بلا تشغيلات لا تنتج مطالبات."
+                        : "Orders of no-lot products produce no claims."
+                    }
+                  />
+                ) : (
+                  <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
+                    {pickList.claims.map((c) => (
+                      <li key={c.id} className="flex items-center justify-between px-3 py-2 text-xs">
+                        <span className="max-w-[55%] truncate font-semibold text-slate-700">
+                          {c.name_ar ?? c.name_en ?? c.product_id.slice(0, 8)}
+                          {" · "}
+                          <span className="font-mono text-slate-500">{c.lot_code ?? "—"}</span>
+                          {" · "}
+                          <span className="text-slate-500">{c.expiry_date ?? "—"}</span>
+                        </span>
+                        <span className="font-bold text-slate-800">
+                          {c.quantity}
+                          {" / "}
+                          <span className="text-slate-500">
+                            {c.remainder_after_pick === null ? "—" : c.remainder_after_pick}
+                          </span>
+                          {" · "}
+                          <span className={c.state === "active" ? "text-teal-700" : "text-slate-400"} dir="ltr">{c.state}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="text-[11px] text-slate-400">{pickList.definitions?.order ?? ""}</p>
+              </div>
             )}
           </AdminSectionCard>
         </div>

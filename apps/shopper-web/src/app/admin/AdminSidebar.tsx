@@ -15,7 +15,7 @@ import {
   HeartIcon,
   HomeIcon,
   InboxStackIcon,
-
+  ScaleIcon,
   ShieldCheckIcon,
   Squares2X2Icon,
   SparklesIcon,
@@ -91,6 +91,7 @@ const ALL_SECTIONS: NavSection[] = [
       { to: "/admin/purchasing", labelAr: "المشتريات والتوريد", labelEn: "Purchasing & receiving", hintAr: "الموردون والفواتير واستلام البضاعة", hintEn: "Suppliers, invoices, goods receipts", icon: TruckIcon, allowedRoles: ["admin", "manager"] },
       { to: "/admin/insurance", labelAr: "التأمين", labelEn: "Insurance claims", hintAr: "المطالبات والمستحقات", hintEn: "Claims and receivables", icon: ShieldCheckIcon, allowedRoles: ["admin", "manager"] },
       { to: "/admin/inventory-batches", labelAr: "التشغيلات والصلاحية", labelEn: "Lots & expiry", hintAr: "استلام بالتشغيلة وتواريخ الانتهاء", hintEn: "Lot receipts, expiry risk, FEFO", icon: CubeIcon, allowedRoles: ["admin", "manager", "pharmacist"] },
+      { to: "/admin/inventory-adjustments", labelAr: "تسويات المخزون", labelEn: "Stock adjustments", hintAr: "تسوية الرف الفعلي وسجل الحركات", hintEn: "Audit trail and shelf corrections", icon: ScaleIcon, allowedRoles: ["admin", "manager", "pharmacist"] },
     ],
   },
   {

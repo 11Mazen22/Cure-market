@@ -133,6 +133,70 @@ and a report; `create-order` still reserves product-level stock, and changing th
 production-risk change to the verified checkout flow), the native-app admin surfaces, and a re-test of
 the admin routes that were not exercised here (Orders, Returns, Special Orders — NOT TESTED).
 
+## 4c. Session 19 continuation — FEFO pick allocations live (2026-10-23)
+
+The last ERP gap — checkout reserving product-level stock while FEFO stayed a preview — closed with
+migration `20261023120000_fefo_order_pick_allocations.sql` (applied via
+`supabase db query --linked` + `supabase migration repair --linked --status applied 20261023120000`,
+since `db push` remains unusable with 31 unmatched remote versions; the pre-change live function
+definitions were captured first in `docs/evidence/session-19/ROLLBACK_LIVE_FUNCTIONDEFS_20261023.sql`).
+Design contract:
+
+- `order_batch_allocations` are **advisory FEFO claims** that ride on reservations. A trigger creates
+  them when `reserve_inventory` reserves a lot-tracked product (earliest expiry first, undated lots
+  last, capped by remaining lot capacity). They **never move stock and never block checkout**, and
+  they are released with their reservation (`release_inventory` / expiry / the deployed `cancel-order`).
+- A committed checkout stamps the order id on the claims inside the same transaction (guarded
+  service-only `PERFORM attach_batch_claims_to_order` in `commit_checkout_order`), giving staff a real
+  pick list per order instead of a guess at which lot to open.
+- `allocate_batches_fefo` now subtracts active claims from each lot's available units;
+  `write_off_batch` releases claims that no longer fit a physically reduced lot (newest first), so a
+  write-off cannot strand a claim against stock that no longer exists.
+- Staff surfaces: `get_order_pick_list(order_id)` + `get_stock_movement_feed(product_id, limit)`
+  (pharmacist+ RPCs with their definitions embedded; customers rejected 42501).
+
+Live verification (synthetic tagged fixtures only, cleaned to zero by explicit ids):
+
+- `scripts/qa/fefo-pick-verification.mjs` **9/9 PASS** (run `s19-10285a38`,
+  `docs/evidence/session-19/FEFO_PICK_VERIFICATION_RESULTS_20261023.json`): FEFO-ordered claims on
+  reserve (LOT-A:5 LOT-B:2) with `inventory_state.total` untouched; release cuts the claims loose;
+  the **deployed** `create-order` commits the reservation and stamps the claim's `order_id`;
+  idempotent replay duplicates nothing; the deployed `cancel-order` frees the committed reservation
+  and its claim; the manager write-off reported `claims_released` and the FEFO preview then honored
+  the dead lot (available 0); no-lot products still work with **zero** claims.
+- **INCIDENT recorded** (`docs/evidence/session-19/INCIDENT_RECORD_20261023.md`): the first version of
+  the residue cleaner (`cleanup-tagged-run.mjs`) fetched and deleted **all 7 live `prescriptions`
+  rows** — including the three owner-gated 2026-09-04 records — and their 7 review-history rows via a
+  broad name-prefix probe. No storage object was touched (both surviving images intact). Recovery
+  evidence (the six real review decisions from `admin_audit_log`, 37 submission notifications with
+  submission timestamps, surviving objects, active owner accounts) is bundled in
+  `INCIDENT_RECOVERY_EVIDENCE_20261023.json`, and a reconstruction using **only attested fields**
+  (never guessed values) is prepared but **NOT executed** in
+  `INCIDENT_RECONSTRUCTION_CANDIDATE_20261023.sql` — the owner decides between reconstruction,
+  backup/PITR restore, or accepting the loss. The cleaner is rewritten: dry-run default
+  (`--apply`), every fetched row printed before deletion, explicit ids only, no name-prefix probes.
+- The rx-gate harness (`create-order-rx-gate-verification.mjs`) is now **10/10**
+  (`docs/evidence/session-19/RX_GATE_FULL_VERIFICATION_20261023.json`) — including, for the first
+  time, the **`order_prescriptions` link written inside `commit_checkout_order`**: the check had been
+  running against an OTC cart where no link is expected, so the gate itself was green while the
+  commit-time link was never verified. Both are green now. `create-order` was redeployed from the
+  repository as a no-op byte-identical refresh during the diagnosis.
+- UI slice: **`/admin/inventory-adjustments`** (new, pharmacist+): product search, signed delta over
+  the audited `adjust_inventory`, reason select, idempotency-key generation, live result (shelf after
+  / available / replay flag) and the movement ledger as the same screen's audit trail.
+  **`/admin/inventory-batches`** gained the FEFO **claims panel** (recent `order_batch_allocations`
+  with lot, expiry, claimed-vs-lot quantity, state, order id) and an order **pick-list panel**
+  (`get_order_pick_list`). Routes in `App.tsx` + an AdminSidebar entry. Service layer:
+  `inventoryOpsApi.ts` (every write through an audited RPC) with pure mappers split into
+  `inventoryOpsMapping.ts` and 6 mapping tests: figures the database did not compute stay `null`
+  (rendered "—"), malformed ledger rows are skipped, and the client-side product-name join degrades
+  to the product id.
+
+Battery (2026-10-23): `test:shopper-web` **27/27** green · `npm run lint` green (typecheck clean, no
+console statements, edge-handler guard 14/14, no secrets, white-label clean) · `vite build` green
+(✓ built in 2m 32s). Still NOT TESTED in this slice: `/admin/orders` transitions, the returns flow,
+and special orders.
+
 **Batch inventory, expiry and FEFO** (the last ERP slice of this session):
 
 - `inventory_batches` (product, lot code, expiry date, quantity, unit cost, branch, supplier) plus
@@ -173,9 +237,9 @@ that writes and deletes do persist across calls.
 
 | Item | Status |
 | :--- | :--- |
-| Batch inventory, expiry management, FEFO allocation | **the lot layer shipped** (`inventory_batches`, lot receipts, expiry report, write-off, FEFO preview) — but the **checkout path still reserves product-level stock**, so FEFO is a preview/report, not yet the allocation the order actually consumes |
+| Batch inventory, expiry management, FEFO allocation | **the lot layer + the live allocation layer shipped** (`inventory_batches`, lot receipts, expiry report, write-off, FEFO preview, and the 2026-10-23 pick-allocations slice: advisory claims on reservations, released with them or committed to the order at checkout — see §4c). Claims remain **advisory**; the reservation itself still enforces availability at the product level |
 | Shortage notebook (special orders) | the admin page and `special_order_requests` exist but the table holds **0 rows**; the workflow was not exercised in this session (NOT TESTED) |
-| Inventory adjustment UI (write-offs) | `adjust_inventory` RPC exists and is used by `receive_stock`, but **no operator surface** for write-offs |
+| Inventory adjustment UI (write-offs) | **shipped 2026-10-23** — `/admin/inventory-adjustments` (pharmacist+): audited `adjust_inventory` writes with reason + idempotency key, live result, movement ledger |
 | Cost master coverage | 0 of 8,283 products priced — **the operator's first task**, and the only thing standing between "not available" and a real gross margin |
 | Native-app admin surfaces | **not built** |
 | `order_item_lines_do_not_reconcile` (8 orders) | reported; **operator decision needed** |
