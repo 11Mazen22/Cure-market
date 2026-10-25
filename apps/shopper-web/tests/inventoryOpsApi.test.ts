@@ -13,6 +13,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  buildStocktakeAdjustments,
+  buildStocktakeCsv,
+  computeStocktakeVariance,
   mapMovementFeed,
   mapPickList,
   mapRecentClaims,
@@ -148,4 +151,42 @@ test("mapStockMovement tolerates an entirely empty raw row", () => {
   assert.equal(m.id, "");
   assert.equal(m.kind, "");
   assert.equal(m.delta_total, null);
+});
+
+test("computeStocktakeVariance, buildStocktakeAdjustments, and buildStocktakeCsv compute physical count variances accurately", () => {
+  const uncounted = computeStocktakeVariance(12, null, 50);
+  assert.equal(uncounted.delta, null);
+  assert.equal(uncounted.status, "uncounted");
+
+  const matched = computeStocktakeVariance(12, 12, 50);
+  assert.equal(matched.delta, 0);
+  assert.equal(matched.status, "matched");
+  assert.equal(matched.valueImpactEgp, 0);
+
+  const shortage = computeStocktakeVariance(12, 9, 40);
+  assert.equal(shortage.delta, -3);
+  assert.equal(shortage.status, "shortage");
+  assert.equal(shortage.valueImpactEgp, -120);
+
+  const surplus = computeStocktakeVariance(5, 8, 25.5);
+  assert.equal(surplus.delta, 3);
+  assert.equal(surplus.status, "surplus");
+  assert.equal(surplus.valueImpactEgp, 76.5);
+
+  const rows = [
+    { productId: "p-1", nameAr: "بانادول", nameEn: "Panadol", barcode: "6221001", systemStock: 12, physicalCount: 9, unitPrice: 40 },
+    { productId: "p-2", nameAr: "فيتامين سي", nameEn: "Vitamin C", barcode: "6221002", systemStock: 10, physicalCount: 10, unitPrice: 30 },
+    { productId: "p-3", nameAr: "أوجمنتين", nameEn: "Augmentin", barcode: null, systemStock: 4, physicalCount: null, unitPrice: 90 },
+  ];
+
+  const plan = buildStocktakeAdjustments("sess-100", rows);
+  assert.equal(plan.length, 1);
+  assert.equal(plan[0].productId, "p-1");
+  assert.equal(plan[0].delta, -3);
+  assert.equal(plan[0].reason, "cycle_count_correction");
+  assert.equal(plan[0].idempotencyKey, "stocktake-sess-100-p-1");
+
+  const csv = buildStocktakeCsv(rows);
+  assert.ok(csv.includes("p-1,6221001,بانادول,Panadol,12,9,-3,shortage,-120.00"));
+  assert.ok(csv.includes("p-3,,أوجمنتين,Augmentin,4,NOT_COUNTED,NOT_COUNTED,uncounted,NOT_COUNTED"));
 });

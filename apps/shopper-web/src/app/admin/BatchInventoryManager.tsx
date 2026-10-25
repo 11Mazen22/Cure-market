@@ -12,10 +12,14 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import {
+  ArrowDownTrayIcon,
   ClockIcon,
   ExclamationTriangleIcon,
   MagnifyingGlassIcon,
+  QrCodeIcon,
+  TagIcon,
   TruckIcon,
 } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
@@ -78,6 +82,8 @@ export default function BatchInventoryManager() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [horizon, setHorizon] = useState("90");
+  const [batchFilter, setBatchFilter] = useState("");
+  const [writeOffQtyByBatch, setWriteOffQtyByBatch] = useState<Record<string, string>>({});
 
   // Receipt
   const [query, setQuery] = useState("");
@@ -195,16 +201,68 @@ export default function BatchInventoryManager() {
   };
 
   const writeOff = async (batch: BatchRow) => {
+    const customQtyRaw = (writeOffQtyByBatch[batch.id] ?? "").trim();
+    const customQty = customQtyRaw ? Number(customQtyRaw) : null;
+    if (customQty !== null && (!Number.isFinite(customQty) || customQty <= 0 || customQty > batch.quantity)) {
+      toast.error(isAr ? "كمية الإتلاف غير صالحة" : "Invalid write-off quantity");
+      return;
+    }
     setBusy(true);
     try {
-      await rpc("write_off_batch", { p_batch_id: batch.id, p_quantity: null, p_reason: "expired_write_off" });
+      await rpc("write_off_batch", {
+        p_batch_id: batch.id,
+        p_quantity: customQty,
+        p_reason: "expired_write_off",
+      });
       toast.success(isAr ? "تم إتلاف التشغيلة" : "Batch written off");
+      setWriteOffQtyByBatch((prev) => {
+        const next = { ...prev };
+        delete next[batch.id];
+        return next;
+      });
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleExportCsv = () => {
+    const allRows = [
+      ...(report?.expiringSoon ?? []).map((b) => ({ ...b, status: "expiring_soon" })),
+      ...(report?.expired ?? []).map((b) => ({ ...b, status: "expired" })),
+    ];
+    if (allRows.length === 0) {
+      toast.error(isAr ? "لا توجد تشغيلات للتصدير" : "No batches to export");
+      return;
+    }
+    const headers = ["status", "product_id", "name_ar", "name_en", "lot_code", "expiry_date", "quantity", "unit_cost", "total_cost"];
+    const lines = [headers.join(",")];
+    for (const r of allRows) {
+      const totalCost = r.unit_cost === null ? "" : (r.quantity * r.unit_cost).toFixed(2);
+      lines.push(
+        [
+          r.status,
+          r.product_id,
+          `"${(r.name_ar ?? "").replace(/"/g, '""')}"`,
+          `"${(r.name_en ?? "").replace(/"/g, '""')}"`,
+          `"${(r.lot_code ?? "").replace(/"/g, '""')}"`,
+          r.expiry_date ?? "",
+          r.quantity,
+          r.unit_cost ?? "",
+          totalCost,
+        ].join(","),
+      );
+    }
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cure-market-batches-expiry-${horizon}d-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(isAr ? "تم تصدير تقرير الصلاحية CSV" : "Expiry report CSV exported");
   };
 
   const previewFefo = async () => {
@@ -256,8 +314,22 @@ export default function BatchInventoryManager() {
     }
   };
 
-  const soonValue = (report?.expiringSoon ?? []).reduce((s, b) => s + b.quantity * (b.unit_cost ?? 0), 0);
-  const expiredValue = (report?.expired ?? []).reduce((s, b) => s + b.quantity * (b.unit_cost ?? 0), 0);
+  const filterBatchRows = (rows: BatchRow[]) => {
+    const q = batchFilter.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter(
+      (b) =>
+        (b.name_ar ?? "").toLowerCase().includes(q) ||
+        (b.name_en ?? "").toLowerCase().includes(q) ||
+        (b.lot_code ?? "").toLowerCase().includes(q) ||
+        b.product_id.toLowerCase().includes(q),
+    );
+  };
+
+  const filteredSoon = filterBatchRows(report?.expiringSoon ?? []);
+  const filteredExpired = filterBatchRows(report?.expired ?? []);
+  const soonValue = filteredSoon.reduce((s, b) => s + b.quantity * (b.unit_cost ?? 0), 0);
+  const expiredValue = filteredExpired.reduce((s, b) => s + b.quantity * (b.unit_cost ?? 0), 0);
 
   const BatchTable = ({ rows, expired }: { rows: BatchRow[]; expired: boolean }) =>
     rows.length === 0 ? (
@@ -272,29 +344,60 @@ export default function BatchInventoryManager() {
               <th className="px-3 py-2 text-start font-bold">{isAr ? "الانتهاء" : "Expiry"}</th>
               <th className="px-3 py-2 text-end font-bold">{isAr ? "الكمية" : "Quantity"}</th>
               <th className="px-3 py-2 text-end font-bold">{isAr ? "القيمة" : "Value"}</th>
-              {expired && <th className="px-3 py-2 text-end font-bold" />}
+              <th className="px-3 py-2 text-end font-bold">{isAr ? "إجراء" : "Action"}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rows.map((b) => (
               <tr key={b.id}>
-                <td className="px-3 py-2 font-semibold text-slate-700">{b.name_ar ?? b.product_id.slice(0, 8)}</td>
+                <td className="px-3 py-2 font-semibold text-slate-700">
+                  <div>{b.name_ar ?? b.name_en ?? b.product_id.slice(0, 8)}</div>
+                  <button
+                    type="button"
+                    onClick={() => setFefoProduct(b.product_id)}
+                    className="font-mono text-[10px] text-sky-600 hover:underline"
+                    title={isAr ? "معاينة FEFO لهذا المنتج" : "Preview FEFO for this product"}
+                  >
+                    {b.product_id.slice(0, 8)} · FEFO
+                  </button>
+                </td>
                 <td className="px-3 py-2 font-mono text-[11px] text-slate-500">{b.lot_code ?? "—"}</td>
                 <td className="px-3 py-2 text-slate-600">{b.expiry_date ?? "—"}</td>
                 <td className="px-3 py-2 text-end font-bold text-slate-900">{b.quantity}</td>
                 <td className="px-3 py-2 text-end text-slate-600">{fmtMoney(b.unit_cost === null ? null : b.quantity * b.unit_cost, lang)}</td>
-                {expired && (
-                  <td className="px-3 py-2 text-end">
-                    <button
-                      type="button"
-                      onClick={() => void writeOff(b)}
-                      disabled={busy}
-                      className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                <td className="px-3 py-2 text-end">
+                  {expired ? (
+                    <div className="inline-flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={1}
+                        max={b.quantity}
+                        value={writeOffQtyByBatch[b.id] ?? ""}
+                        onChange={(e) => setWriteOffQtyByBatch((prev) => ({ ...prev, [b.id]: e.target.value }))}
+                        placeholder={String(b.quantity)}
+                        className="h-7 w-14 rounded-lg border border-slate-200 px-1.5 text-center text-xs font-bold"
+                        dir="ltr"
+                        title={isAr ? "كمية الإتلاف (اتركه فارغاً لإتلاف الكل)" : "Write-off qty (leave empty for all)"}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void writeOff(b)}
+                        disabled={busy}
+                        className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                      >
+                        {isAr ? "إتلاف" : "Write off"}
+                      </button>
+                    </div>
+                  ) : (
+                    <Link
+                      to="/admin/promotions"
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800 hover:bg-amber-100"
                     >
-                      {isAr ? "إتلاف" : "Write off"}
-                    </button>
-                  </td>
-                )}
+                      <TagIcon className="h-3 w-3" />
+                      {isAr ? "عرض ترويجي" : "Promote"}
+                    </Link>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -319,25 +422,49 @@ export default function BatchInventoryManager() {
                 : "Receipts land in a lot with an expiry date; expired lots are listed for write-off and never enter a fulfilment plan."}
             </p>
           </div>
-          <select
-            value={horizon}
-            onChange={(e) => setHorizon(e.target.value)}
-            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 outline-none focus:border-teal-400"
-          >
-            <option value="30">30 {isAr ? "يومًا" : "days"}</option>
-            <option value="90">90 {isAr ? "يومًا" : "days"}</option>
-            <option value="180">180 {isAr ? "يومًا" : "days"}</option>
-            <option value="365">365 {isAr ? "يومًا" : "days"}</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              value={batchFilter}
+              onChange={(e) => setBatchFilter(e.target.value)}
+              placeholder={isAr ? "بحث بالمنتج أو رقم التشغيلة..." : "Filter by product or lot code..."}
+              className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-teal-400"
+            />
+            <select
+              value={horizon}
+              onChange={(e) => setHorizon(e.target.value)}
+              className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 outline-none focus:border-teal-400"
+            >
+              <option value="30">30 {isAr ? "يومًا" : "days"}</option>
+              <option value="90">90 {isAr ? "يومًا" : "days"}</option>
+              <option value="180">180 {isAr ? "يومًا" : "days"}</option>
+              <option value="365">365 {isAr ? "يومًا" : "days"}</option>
+            </select>
+            <Link
+              to="/admin/labels"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <QrCodeIcon className="h-4 w-4 text-teal-600" />
+              {isAr ? "طباعة ملصقات الباركود" : "Barcode Labels"}
+            </Link>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 text-xs font-bold text-teal-800 hover:bg-teal-100"
+            >
+              <ArrowDownTrayIcon className="h-4 w-4" />
+              {isAr ? "تصدير CSV" : "Export CSV"}
+            </button>
+          </div>
         </div>
 
         {error && <AdminErrorBanner message={error} />}
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            { label: isAr ? "تشغيلة قاربت الانتهاء" : "Lots expiring soon", value: (report?.expiringSoon ?? []).length, cls: "text-amber-600" },
+            { label: isAr ? "تشغيلة قاربت الانتهاء" : "Lots expiring soon", value: filteredSoon.length, cls: "text-amber-600" },
             { label: isAr ? "قيمتها" : "Their value", value: fmtMoney(soonValue, lang), cls: "text-slate-900" },
-            { label: isAr ? "تشغيلة منتهية" : "Expired lots", value: (report?.expired ?? []).length, cls: "text-rose-600" },
+            { label: isAr ? "تشغيلة منتهية" : "Expired lots", value: filteredExpired.length, cls: "text-rose-600" },
             { label: isAr ? "قيمتها" : "Their value", value: fmtMoney(expiredValue, lang), cls: "text-slate-900" },
           ].map((c) => (
             <div key={c.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -350,13 +477,13 @@ export default function BatchInventoryManager() {
         <div className="grid gap-5 xl:grid-cols-2">
           <AdminSectionCard
             eyebrow={isAr ? "قاربت الانتهاء" : "Expiring soon"}
-            title={isAr ? "تشغiles تنتهي قريبًا" : "Lots expiring soon"}
+            title={isAr ? "تشغيلات تنتهي قريبًا" : "Lots expiring soon"}
             accent="amber"
           >
             {loading ? (
               <p className="text-sm text-slate-400">{isAr ? "جارٍ التحميل…" : "Loading…"}</p>
             ) : (
-              <BatchTable rows={report?.expiringSoon ?? []} expired={false} />
+              <BatchTable rows={filteredSoon} expired={false} />
             )}
           </AdminSectionCard>
 
@@ -365,7 +492,7 @@ export default function BatchInventoryManager() {
             title={isAr ? "تشغيلات منتهية — يلزم إتلافها" : "Expired lots — write-off required"}
             accent="rose"
           >
-            {(report?.expired ?? []).length > 0 && (
+            {filteredExpired.length > 0 && (
               <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5">
                 <ExclamationTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                 <p className="text-[11px] leading-relaxed text-rose-800">
@@ -378,7 +505,7 @@ export default function BatchInventoryManager() {
             {loading ? (
               <p className="text-sm text-slate-400">{isAr ? "جارٍ التحميل…" : "Loading…"}</p>
             ) : (
-              <BatchTable rows={report?.expired ?? []} expired={true} />
+              <BatchTable rows={filteredExpired} expired={true} />
             )}
           </AdminSectionCard>
         </div>

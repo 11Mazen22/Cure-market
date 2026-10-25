@@ -316,10 +316,22 @@ export default function ProfileScreen() {
                   label={t("prescriptions.title")}
                   subtitle={t("prescriptions.emptyDesc")}
                   onPress={go("/(customer)/prescriptions")}
-                  last
                   styles={styles}
                 />
               )}
+              <MenuRow
+                icon="medkit-outline"
+                color={theme.colors.brand.primary}
+                label={language === "ar" ? "طلب توفير دواء (دفتر النواقص)" : "Medicine Availability Request"}
+                subtitle={
+                  language === "ar"
+                    ? "اطلب الأدوية غير المتوفرة وسنبادر بتوفيرها لك"
+                    : "Request out-of-stock or hard-to-find medications"
+                }
+                onPress={go("/(customer)/special-orders")}
+                last
+                styles={styles}
+              />
             </View>
           </View>
 
@@ -401,7 +413,7 @@ export default function ProfileScreen() {
                   color={theme.colors.brand.primary}
                   label={t("profile.menuBecomeDriver")}
                   subtitle={t("profile.menuBecomeDriverSubtitle")}
-                  onPress={go("/(customer)/apply-driver")}
+                  onPress={go("/driver-application")}
                   last
                   styles={styles}
                 />

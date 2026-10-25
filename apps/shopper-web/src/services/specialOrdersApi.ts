@@ -181,6 +181,26 @@ export async function fetchSpecialOrderRequests() {
   return (data ?? []).map(normalizeRequest);
 }
 
+export async function fetchMySpecialOrderRequests(userId: string): Promise<SpecialOrderRequest[]> {
+  const trimmed = userId.trim();
+  if (!trimmed) return [];
+  const supabase = getSpecialOrdersClient();
+  const { data, error } = await supabase
+    .from(SPECIAL_ORDER_TABLE)
+    .select(
+      "id, created_at, updated_at, product_name, notes, quantity, requester_name, requester_phone, requester_email, status, user_id",
+    )
+    .eq("user_id", trimmed)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []).map(normalizeRequest);
+}
+
 export async function updateSpecialOrderStatus(
   requestId: string,
   status: SpecialOrderStatus,

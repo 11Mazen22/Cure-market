@@ -16,6 +16,9 @@
 
 import { getSupabaseClient } from "../lib/supabaseClient";
 import {
+  buildStocktakeAdjustments,
+  buildStocktakeCsv,
+  computeStocktakeVariance,
   mapMovementFeed,
   mapPickList,
   mapRecentClaims,
@@ -26,6 +29,12 @@ import {
   type RecentBatchClaim,
 } from "./inventoryOpsMapping";
 
+export {
+  buildStocktakeAdjustments,
+  buildStocktakeCsv,
+  computeStocktakeVariance,
+};
+
 export type {
   StockMovement,
   MovementFeed,
@@ -33,6 +42,9 @@ export type {
   PickClaim,
   PickList,
   AdjustStockResult,
+  StocktakeWorksheetRow,
+  StocktakeVarianceSummary,
+  StocktakeAdjustmentPlanItem,
 } from "./inventoryOpsMapping";
 
 // ─── Reads ────────────────────────────────────────────────────────────────

@@ -155,3 +155,104 @@ export function mapRecentClaims(
     };
   });
 }
+
+// ─── Stocktake Worksheet (الجرد المخزني الفعلي) ───────────────────────────
+
+export interface StocktakeWorksheetRow {
+  productId: string;
+  nameAr: string;
+  nameEn: string | null;
+  barcode: string | null;
+  systemStock: number;
+  physicalCount: number | null;
+  unitPrice: number;
+}
+
+export interface StocktakeVarianceSummary {
+  delta: number | null;
+  status: "uncounted" | "matched" | "surplus" | "shortage";
+  valueImpactEgp: number | null;
+}
+
+export function computeStocktakeVariance(
+  systemStock: number,
+  physicalCount: number | null,
+  unitPrice = 0,
+): StocktakeVarianceSummary {
+  const sys = Number.isFinite(systemStock) ? Math.max(0, Math.trunc(systemStock)) : 0;
+  if (physicalCount === null || physicalCount === undefined || !Number.isFinite(physicalCount) || physicalCount < 0) {
+    return { delta: null, status: "uncounted", valueImpactEgp: null };
+  }
+  const counted = Math.trunc(physicalCount);
+  const delta = counted - sys;
+  const price = Number.isFinite(unitPrice) && unitPrice >= 0 ? unitPrice : 0;
+  const valueImpactEgp = Math.round(delta * price * 100) / 100;
+  if (delta === 0) {
+    return { delta: 0, status: "matched", valueImpactEgp: 0 };
+  }
+  return {
+    delta,
+    status: delta > 0 ? "surplus" : "shortage",
+    valueImpactEgp,
+  };
+}
+
+export interface StocktakeAdjustmentPlanItem {
+  productId: string;
+  nameAr: string;
+  delta: number;
+  reason: string;
+  idempotencyKey: string;
+}
+
+export function buildStocktakeAdjustments(
+  sessionId: string,
+  rows: StocktakeWorksheetRow[],
+): StocktakeAdjustmentPlanItem[] {
+  const cleanSession = sessionId.trim() || "stocktake";
+  const out: StocktakeAdjustmentPlanItem[] = [];
+  for (const row of rows) {
+    const v = computeStocktakeVariance(row.systemStock, row.physicalCount, row.unitPrice);
+    if (v.delta !== null && v.delta !== 0) {
+      out.push({
+        productId: row.productId,
+        nameAr: row.nameAr,
+        delta: v.delta,
+        reason: "cycle_count_correction",
+        idempotencyKey: `stocktake-${cleanSession}-${row.productId}`,
+      });
+    }
+  }
+  return out;
+}
+
+export function buildStocktakeCsv(rows: StocktakeWorksheetRow[]): string {
+  const escapeCsv = (val: string | number | null | undefined): string => {
+    if (val === null || val === undefined) return "";
+    const s = String(val);
+    if (s.includes(",") || s.includes('"') || s.includes("\n")) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  };
+  const lines = [
+    ["product_id", "barcode", "name_ar", "name_en", "system_stock", "physical_count", "variance_delta", "status", "retail_value_impact_egp"].join(","),
+  ];
+  for (const r of rows) {
+    const v = computeStocktakeVariance(r.systemStock, r.physicalCount, r.unitPrice);
+    lines.push(
+      [
+        escapeCsv(r.productId),
+        escapeCsv(r.barcode ?? ""),
+        escapeCsv(r.nameAr),
+        escapeCsv(r.nameEn ?? ""),
+        escapeCsv(r.systemStock),
+        escapeCsv(r.physicalCount === null ? "NOT_COUNTED" : Math.trunc(r.physicalCount)),
+        escapeCsv(v.delta === null ? "NOT_COUNTED" : v.delta),
+        escapeCsv(v.status),
+        escapeCsv(v.valueImpactEgp === null ? "NOT_COUNTED" : v.valueImpactEgp.toFixed(2)),
+      ].join(","),
+    );
+  }
+  return lines.join("\n");
+}

@@ -2,13 +2,11 @@ import { Stack } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-// Import any other existing imports
 
 export default function CustomerLayout() {
   return (
     <GestureHandlerRootView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        {/* Main content */}
         <View style={styles.content}>
           <Stack
             screenOptions={{
@@ -19,13 +17,12 @@ export default function CustomerLayout() {
               },
             }}
           >
-            {/* Your existing screens */}
             <Stack.Screen name="index" />
             <Stack.Screen name="orders" />
             <Stack.Screen name="profile" />
             <Stack.Screen name="cart" />
             <Stack.Screen name="checkout" />
-            {/* Add any other screens you have */}
+            <Stack.Screen name="special-orders" />
           </Stack>
         </View>
       </SafeAreaView>
