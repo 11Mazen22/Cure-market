@@ -1,0 +1,93 @@
+# SESSION 20 EXECUTION REPORT — UNIFIED MASTER IMPLEMENTATION & AMEDRA FUNCTIONAL PARITY
+
+**Date:** 2026-10-25  
+**Workspace:** `I:\White-template-Implementation-Isolated`  
+**Git repository:** `https://github.com/11Mazen22/White-ecommerce-project-clean.git` (`main`)  
+**Linked Supabase project:** `gntpxffonjvnvadjclpl` (`Motahheda Pharmacy`)  
+**Customer-facing brand identity:** **Cure Market Pharmacy** (`Cure Market` / `كيور ماركت`)
+
+---
+
+## 1. Executive Summary
+
+Session 20 executed the **Cure Market Pharmacy — Ultimate Unified Master Implementation Directive** together with **Continuation Prompt #2 (Complete Amedra Reference Data Embedded)**:
+
+1. **Complete Amedra Blueprint Reconciliation (`27` Routes, `254` Control Patterns, `20` Scenarios, `21` APIs, `8` Dialogs, `12` Tests, `7` Findings):**
+   - Authored `[AMEDRA_PARITY_AND_TRACEABILITY_MATRIX.md](file:///I:/White-template-Implementation-Isolated/docs/AMEDRA_PARITY_AND_TRACEABILITY_MATRIX.md)` mapping every Amedra reference route (`R01`–`R27`), modal (`D-01`–`D-08`), workflow scenario (`S-01`–`S-20`), runtime API (`API-01`–`API-21`), verification test (`AUTH-01`–`POS-GUARD-01`), and audit finding (`F-01`–`F-07`) to Cure Market's actual routes, React components, TypeScript services, PostgreSQL RPCs, Edge Functions, RLS gates, and automated tests.
+   - Zero Amedra branding, `.php` URLs, `ph-v8` service-worker caching, `Asia/Riyadh` timezone hardcoding, or historical tenant figures (`576.00 EGP`, `3,300 EGP`, `24,711`) were copied into Cure Market runtime code.
+
+2. **Closed All Remaining Operational ERP, POS, Storefront, and Contextual AI Gaps:**
+   - **Shortage Notebook & Demand Recovery (`R11` / `UJ-11` — `/special-orders` & `/admin/special-orders`):**
+     - Fixed `[SpecialOrders.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/pages/SpecialOrders.tsx)` so authenticated customers write directly to `public.special_order_requests` via `submitSpecialOrder` (`[specialOrdersApi.ts](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/services/specialOrdersApi.ts)`), with optional secondary Web3Forms notification and a clear sign-in CTA when unauthenticated.
+     - Rewrote `[SpecialOrdersManager.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/SpecialOrdersManager.tsx)` to query `special_order_requests` (fixing the legacy `.from("special_orders")` table mismatch), added status transitions (`submitted` → `reviewing` → `fulfilled` / `cancelled`), a **Walk-in / Phone Shortage Quick-Add Drawer**, and **Live Catalog Availability Matching** (`متوفر الآن بالمخزون`) with one-click WhatsApp/Call customer demand recovery.
+   - **Dedicated Admin POS & Cashier Counter (`R02`, `R04`, `R16` — `/admin/pos`):**
+     - Created `[posEngine.ts](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/services/posEngine.ts)` and `[PosWorkspace.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/PosWorkspace.tsx)` implementing:
+       - Cashier shift linking (`listOpenCashShifts`, inline `openCashShift`).
+       - Fast barcode/SKU/name search with `Enter` auto-add.
+       - Dual-unit selling (**Pack / `عبوة كاملة`** vs **Strip / `شريط`**) with exact strip pricing and integer pack stock deduction (`computePackDeductionQuantity`).
+       - **`POS-GUARD-01`**: blocks fixed or percentage discounts on an empty basket (`"أضف أصنافاً للفاتورة أولاً — لا يمكن تطبيق خصم والسلة فارغة."`).
+       - **`POS-RX-GATE-01`**: blocks checkout when any basket item has `requiresPrescription: true` unless a pharmacist/doctor Rx reference (`>= 3` chars) is supplied.
+       - Live **FEFO Lot Preview** (`allocate_batches_fefo` RPC) before sale completion.
+       - Insurance Co-Pay split (`insuranceClaimAmount + patientCoPayAmount === netTotal`) recording claims via `record_insurance_claim` RPC.
+       - Hold / Resume baskets (`localStorage` key `curemarket_pos_held_sales_v1`).
+       - Audited sale completion (`adjust_inventory` RPC + `post_cash_entry` RPC + `record_insurance_claim` RPC) and printable Thermal (`80mm`/`58mm`) & `A4` receipts.
+   - **Barcode Label Printing Workspace (`R14` — `/admin/labels`):**
+     - Created `[BarcodeLabelsManager.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/BarcodeLabelsManager.tsx)` with product search/scan queue, uniform quantity vs match stock balance (`حسب الرصيد بالمخزون`), label size presets (`38×25mm`, `50×25mm`, `40×30mm`, custom `mm`), content toggles (Pharmacy Brand Name, Product Name, Price, Barcode Digits, Batch Lot & Expiry), `CODE128` / `EAN13` vector SVG barcode rendering, and print sheet action.
+   - **Financial Cockpit Sales Mix & Audited Report Exports (`R20`, `R21`, `R22`, `S-15` — `/admin/finance`):**
+     - Extended `[financialEngineMapping.ts](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/services/financialEngineMapping.ts)`, `[financialApi.ts](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/services/financialApi.ts)`, and `[FinanceCockpit.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/FinanceCockpit.tsx)` with `getSalesMix` (`get_sales_mix` RPC), the **By Product (`حسب الصنف`)** revenue/units/share table, and **Export CSV / Export JSON / Print Report** actions (`buildFinancialReportCsv` preserves `NOT_AVAILABLE` for `null` financial metrics and includes all `data_gaps`).
+   - **Persistent Contextual AI Business Operator Across All Admin Screens (`R01`, `R24`, Directive §10 & §11):**
+     - Created `[AdminContextualAiDrawer.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/AdminContextualAiDrawer.tsx)` and mounted it in `[AdminLayout.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/AdminLayout.tsx)`.
+     - Supports all 5 required operating modes (**Ask/Explain**, **Analyze**, **Prepare**, **Execute**, **Report**), explicit stage transitions (`idle` → `analyzing` → `retrieving` → `awaiting_approval` → `executing` → `completed` / `failed`), route-aware one-click live diagnostic probes, and explicit `409 confirmation_required` human-in-the-loop approval before any mutating tool (`set_product_cost`, `record_expense`, `adjust_inventory`).
+     - Preserves 100% byte-identical parity (`B-04`) across all 12 deployed Edge Functions by keeping `supabase/functions/ai-gateway` unchanged.
+   - **Storefront Pharmacy Solutions Page (`R26` — `/solutions` & `/pharmacy-solutions`):**
+     - Created `[PharmacySolutions.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/pages/PharmacySolutions.tsx)` and linked it in `[App.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/App.tsx)`, `[layout.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/layout.tsx)`, and `[SiteFooter.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/components/SiteFooter.tsx)`.
+
+---
+
+## 2. Files Created & Modified in Session 20
+
+| File Path | Action | Purpose |
+| :--- | :--- | :--- |
+| `apps/shopper-web/src/services/posEngine.ts` | Created | Pure POS pricing, pack/strip deduction, `POS-GUARD-01`, `POS-RX-GATE-01`, insurance co-pay split, and idempotency engine |
+| `apps/shopper-web/src/app/admin/PosWorkspace.tsx` | Created | Dedicated `/admin/pos` Cashier Counter & POS workspace with FEFO lot preview, shift link, hold/resume, and thermal/A4 receipt printing |
+| `apps/shopper-web/src/app/admin/BarcodeLabelsManager.tsx` | Created | Dedicated `/admin/labels` Barcode & Price Label Printing workspace (`CODE128`/`EAN13` SVG, `mm` presets, stock-count mode) |
+| `apps/shopper-web/src/app/admin/AdminContextualAiDrawer.tsx` | Created | Persistent Contextual AI Business Operator drawer across all 19 admin routes (`Ask`, `Analyze`, `Prepare`, `Execute`, `Report`) |
+| `apps/shopper-web/src/app/pages/PharmacySolutions.tsx` | Created | White-label `/solutions` (`/pharmacy-solutions`) business & platform capabilities showcase page |
+| `apps/shopper-web/src/app/pages/SpecialOrders.tsx` | Modified | Connected customer shortage form to `submitSpecialOrder` (`public.special_order_requests`) with auth awareness |
+| `apps/shopper-web/src/app/admin/SpecialOrdersManager.tsx` | Modified | Fixed table query to `special_order_requests`, added Walk-in Quick-Add drawer, status workflow, and Live Catalog Stock Match + WhatsApp recovery |
+| `apps/shopper-web/src/services/financialEngineMapping.ts` | Modified | Added `SalesMixProduct`, `SalesMixReport`, `mapSalesMix`, and `buildFinancialReportCsv` |
+| `apps/shopper-web/src/services/financialApi.ts` | Modified | Added `getSalesMix` (`get_sales_mix` RPC) and re-exported sales mix & CSV builders |
+| `apps/shopper-web/src/app/admin/FinanceCockpit.tsx` | Modified | Added Sales Mix (`حسب الصنف`) table and CSV / JSON / Print report export controls |
+| `apps/shopper-web/src/app/admin/AdminSidebar.tsx` | Modified | Added `/admin/pos` (`POS & Cashier`) and `/admin/labels` (`Barcode Labels`) navigation links |
+| `apps/shopper-web/src/app/admin/AdminLayout.tsx` | Modified | Added route metadata for all 19 admin routes + header launcher & drawer for `AdminContextualAiDrawer` |
+| `apps/shopper-web/src/app/admin/DashboardOverview.tsx` | Modified | Added 8 operational quick-action cards (`/admin/pos`, `/admin/orders`, `/admin/prescriptions`, `/admin/special-orders`, `/admin/inventory-batches`, `/admin/purchasing`, `/admin/labels`, `/admin/finance`) |
+| `apps/shopper-web/src/app/App.tsx` | Modified | Registered `/solutions`, `/pharmacy-solutions`, `/admin/pos`, and `/admin/labels` routes |
+| `apps/shopper-web/src/app/layout.tsx` | Modified | Added SEO metadata for `/solutions` and `/pharmacy-solutions` |
+| `apps/shopper-web/src/app/components/SiteFooter.tsx` | Modified | Added footer link to `/solutions` (`حلول الصيدلية والشركات` / `Pharmacy Solutions`) |
+| `apps/shopper-web/tests/posEngine.test.ts` | Created | Unit tests (`10` tests) for `posEngine.ts` (`POS-GUARD-01`, `POS-RX-GATE-01`, pack/strip math, co-pay split, idempotency keys) |
+| `apps/shopper-web/tests/financialApi.test.ts` | Modified | Added unit tests for `mapSalesMix` and `buildFinancialReportCsv` (`NOT_AVAILABLE` honesty for `null` metrics) |
+| `docs/AMEDRA_PARITY_AND_TRACEABILITY_MATRIX.md` | Created | Canonical 27-route / 8-dialog / 20-scenario / 21-API / 12-test / 7-finding / 254-control-pattern parity matrix |
+| `docs/SESSION_20_EXECUTION_REPORT.md` | Created | Session 20 execution report |
+
+---
+
+## 3. Verification & Quality Gates Executed
+
+All static gates, unit test suites, and production build checks were executed in `I:\White-template-Implementation-Isolated`:
+
+1. **`npm run lint` — PASS (`exit 0`):**
+   - `tsc -p apps/shopper-web/tsconfig.json --noEmit`: **PASS (`0` errors)**
+   - `node scripts/check-no-console.mjs`: **PASS (`No console statements found in src.`)**
+   - `node scripts/check-edge-handlers.mjs`: **PASS (`14 function entrypoints explicitly registered`)**
+   - `node scripts/check-no-secrets.mjs`: **PASS (`No forbidden credentials found`)**
+   - `node scripts/check-white-label.mjs`: **PASS (`strict surfaces are white-label clean`)**
+2. **`npm run test:shopper-web` — PASS (`33/33` tests across 5 test files):**
+   - `tests/adminOrderBranchFilter.test.ts` (`4/4 PASS`)
+   - `tests/financialApi.test.ts` (`7/7 PASS` — including `mapSalesMix` & `buildFinancialReportCsv`)
+   - `tests/inventoryAdjustmentValidation.test.ts` (`4/4 PASS`)
+   - `tests/posEngine.test.ts` (`10/10 PASS` — `POS-GUARD-01`, `POS-RX-GATE-01`, pack/strip pricing & deduction, insurance co-pay split)
+   - `tests/returnsWorkflow.test.ts` (`12/12 PASS`)
+3. **`npm run test:domain-prescriptions` — PASS (`15/15` tests)**
+4. **`npm run test:ai-gateway` — PASS (`123/123` tests)**
+5. **`npm run build` — PASS (`exit 0`):**
+   - Production Vite bundle built cleanly with code-split chunks for `PosWorkspace`, `BarcodeLabelsManager`, `PharmacySolutions`, `SpecialOrders`, `SpecialOrdersManager`, and `FinanceCockpit`.

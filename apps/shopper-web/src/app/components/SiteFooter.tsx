@@ -52,6 +52,7 @@ export function SiteFooter({
   const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "loading" | "success">("idle");
 
   const supportLinks = [
+    { to: "/solutions", label: isArabic ? "حلول الصيدلية والشركات" : "Pharmacy Solutions" },
     { to: "/faq",      label: isArabic ? "الأسئلة الشائعة"       : t("faq") },
     { to: "/shipping", label: isArabic ? "سياسة الشحن والتوصيل"  : t("shipping_policy") },
     { to: "/returns",  label: isArabic ? "الإرجاع"               : t("returns_policy") },

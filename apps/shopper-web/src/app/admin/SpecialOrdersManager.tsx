@@ -1,20 +1,41 @@
 /**
- * SpecialOrdersManager.tsx – Real-time special order intake with admin-system parity.
+ * SpecialOrdersManager.tsx – Shortage Notebook & Demand Recovery (`/admin/special-orders`).
+ *
+ * Connected to `public.special_order_requests` via `specialOrdersApi.ts` with:
+ *   • Live status transitions (`submitted` → `reviewing` → `fulfilled` / `cancelled`)
+ *   • Walk-in / phone shortage quick-entry for pharmacists & managers
+ *   • Live catalog availability matching (`useCatalog`) so staff immediately
+ *     see when a requested shortage medication is back in stock
+ *   • Direct WhatsApp & phone follow-up actions for demand recovery
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowPathIcon,
   CalendarDaysIcon,
+  CheckCircleIcon,
   ClipboardDocumentListIcon,
   FunnelIcon,
   PhoneIcon,
+  PlusIcon,
   QueueListIcon,
+  SparklesIcon,
   XCircleIcon,
 } from "@heroicons/react/24/outline";
+import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
+import { useCatalog } from "../../contexts/CatalogContext";
 import { useLanguage } from "../../contexts/LanguageContext";
-import { getSupabaseClient } from "../../lib/supabaseClient";
+import { getMerchantBrandName } from "../../config/merchantConfig";
+import { normalizeEgyptianPhone } from "../config";
+import {
+  fetchSpecialOrderRequests,
+  submitSpecialOrder,
+  subscribeToSpecialOrderRequests,
+  updateSpecialOrderStatus,
+  type SpecialOrderRequest as ServiceSpecialOrderRequest,
+  type SpecialOrderStatus,
+} from "../../services/specialOrdersApi";
 import {
   AdminEmptyState,
   AdminErrorBanner,
@@ -44,7 +65,7 @@ export type SpecialOrderRequest = {
   requester_email: string | null;
   notes: string | null;
   quantity: string | null;
-  status: "submitted" | "reviewing" | "fulfilled" | "cancelled";
+  status: SpecialOrderStatus;
   created_at: string;
   updated_at: string;
 };
@@ -53,6 +74,21 @@ type DatePreset = "all" | "today" | "last7" | "last30" | "custom";
 type TabKey = "all" | "submitted" | "reviewing" | "fulfilled" | "cancelled";
 
 /* ─── Pure helpers ───────────────────────────────────────────── */
+
+function mapFromServiceRecord(item: ServiceSpecialOrderRequest): SpecialOrderRequest {
+  return {
+    id: item.id,
+    product_name: item.productName,
+    requester_name: item.requesterName,
+    requester_phone: item.requesterPhone,
+    requester_email: item.requesterEmail || null,
+    notes: item.notes || null,
+    quantity: item.quantity !== null && item.quantity !== undefined ? String(item.quantity) : null,
+    status: item.status,
+    created_at: item.createdAt,
+    updated_at: item.updatedAt ?? item.createdAt,
+  };
+}
 
 function getStatusLabel(status: SpecialOrderRequest["status"], lang: "ar" | "en") {
   const map: Record<SpecialOrderRequest["status"], [string, string]> = {
@@ -94,11 +130,27 @@ function getStatusAccentColor(status: SpecialOrderRequest["status"]): string {
   return accentColorMap[status];
 }
 
-/* ─── Main Component ─────────────────────────────── */
+function buildWhatsAppFollowUpUrl(
+  phone: string,
+  requesterName: string,
+  productName: string,
+  lang: "ar" | "en",
+): string {
+  const digits = phone.replace(/\D/g, "");
+  const intlPhone = digits.startsWith("0") ? `2${digits}` : digits;
+  const brand = getMerchantBrandName(lang);
+  const text =
+    lang === "ar"
+      ? `مرحباً ${requesterName}، نتواصل معك من ${brand} بخصوص طلب توفير الصنف (${productName}). الصنف متاح الآن للتوفير أو البديل المعتمد.`
+      : `Hello ${requesterName}, contacting you from ${brand} regarding your medication request (${productName}). It is now ready for fulfillment.`;
+  return `https://wa.me/${intlPhone}?text=${encodeURIComponent(text)}`;
+}
+
 /* ─── Main Component ─────────────────────────────────────────── */
 
 export default function SpecialOrdersManager() {
   const { user } = useAuth();
+  const { products } = useCatalog();
   const { lang } = useLanguage();
   const userRole = user?.role ?? "customer";
   const authorized = ["admin", "manager", "pharmacist"].includes(userRole);
@@ -110,6 +162,8 @@ export default function SpecialOrdersManager() {
   const [error, setError] = useState("");
   const [tableMissing, setTableMissing] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<TabKey>("all");
   const [datePreset, setDatePreset] = useState<DatePreset>("all");
@@ -117,130 +171,174 @@ export default function SpecialOrdersManager() {
   const [dateTo, setDateTo] = useState("");
   const [realtimeState, setRealtimeState] = useState<"connecting" | "live">("connecting");
 
-  // Use a ref (not state) for first-load tracking — keeps loadRequests stable.
+  // Quick-add walk-in / phone shortage state
+  const [quickProduct, setQuickProduct] = useState("");
+  const [quickQuantity, setQuickQuantity] = useState("1");
+  const [quickName, setQuickName] = useState("");
+  const [quickPhone, setQuickPhone] = useState("");
+  const [quickNotes, setQuickNotes] = useState("");
+  const [quickSubmitting, setQuickSubmitting] = useState(false);
+
   const firstLoadRef = useRef(true);
   const tableMissingRef = useRef(false);
-  const loadControllerRef = useRef<AbortController | null>(null);
   const latestRequestIdRef = useRef(0);
 
   const debouncedSearch = useDebouncedValue(search, 250);
   const hasInvalidCustomRange =
     datePreset === "custom" && Boolean(dateFrom && dateTo && dateFrom > dateTo);
 
-  // ── Data fetching ────────────────────────────────
-  const loadRequests = useCallback(async (force = false) => {
-    // Skip if table is known-missing and this isn't a forced retry.
-    if (tableMissingRef.current && !force) return;
+  // ── Catalog availability matcher ───────────────────────────
+  const findCatalogMatches = useCallback(
+    (productName: string) => {
+      const normalized = productName.trim().toLowerCase();
+      if (normalized.length < 2) return [];
+      return products
+        .filter((p) => {
+          const ar = (p.nameAr || p.name || "").toLowerCase();
+          const en = (p.nameEn || "").toLowerCase();
+          return ar.includes(normalized) || en.includes(normalized) || normalized.includes(ar);
+        })
+        .slice(0, 2);
+    },
+    [products],
+  );
 
-    if (loadControllerRef.current) {
-      loadControllerRef.current.abort();
-    }
-    const controller = new AbortController();
-    loadControllerRef.current = controller;
-    const requestId = ++latestRequestIdRef.current;
+  // ── Data fetching ──────────────────────────────────────────
+  const loadRequests = useCallback(
+    async (force = false) => {
+      if (tableMissingRef.current && !force) return;
+      const requestId = ++latestRequestIdRef.current;
 
-    if (firstLoadRef.current) {
-      setLoading(true);
-    } else {
-      setRefreshing(true);
-    }
-    setError("");
+      if (firstLoadRef.current) {
+        setLoading(true);
+      } else {
+        setRefreshing(true);
+      }
+      setError("");
 
-    const supabase = getSupabaseClient();
-
-    try {
-      const { data, error: supabaseError } = await supabase
-        .from("special_orders")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .abortSignal(controller.signal);
-
-      if (controller.signal.aborted || requestId !== latestRequestIdRef.current) return;
-
-      if (supabaseError) {
-        if (
-          supabaseError.message.includes("Could not find the table") ||
-          supabaseError.message.includes("relation")
-        ) {
+      try {
+        const rows = await fetchSpecialOrderRequests();
+        if (requestId !== latestRequestIdRef.current) return;
+        tableMissingRef.current = false;
+        setTableMissing(false);
+        setRequests(rows.map(mapFromServiceRecord));
+      } catch (err) {
+        if (requestId !== latestRequestIdRef.current) return;
+        const message = err instanceof Error ? err.message : String(err);
+        if (message.includes("Could not find the table") || message.includes("relation")) {
           tableMissingRef.current = true;
           setTableMissing(true);
           setRequests([]);
         } else {
           setError(
             lang === "ar"
-              ? `تعذر تحميل طلبات النواقص: ${supabaseError.message}`
-              : `Unable to load special orders: ${supabaseError.message}`,
+              ? `تعذر تحميل دفتر النواقص: ${message}`
+              : `Unable to load shortage notebook: ${message}`,
           );
         }
-      } else {
-        tableMissingRef.current = false;
-        setTableMissing(false);
-        setRequests((data as SpecialOrderRequest[]) ?? []);
+      } finally {
+        if (requestId === latestRequestIdRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+          firstLoadRef.current = false;
+        }
       }
-    } catch {
-      if (controller.signal.aborted || requestId !== latestRequestIdRef.current) return;
-      setError(
-        lang === "ar"
-          ? "حدث خطأ أثناء تحميل طلبات النواقص"
-          : "Error loading special orders",
-      );
-    } finally {
-      if (requestId === latestRequestIdRef.current) {
-        setLoading(false);
-        setRefreshing(false);
-        firstLoadRef.current = false;
-      }
-      if (loadControllerRef.current === controller) {
-        loadControllerRef.current = null;
-      }
-    }
-  }, [lang]);
+    },
+    [lang],
+  );
 
   useEffect(() => {
     void loadRequests();
-    return () => {
-      loadControllerRef.current?.abort();
-    };
   }, [loadRequests]);
 
   // ── Realtime subscription ──────────────────────────────────
   useEffect(() => {
-    // Only subscribe once first load has completed and table exists.
     if (firstLoadRef.current || tableMissing) return;
 
-    const supabase = getSupabaseClient();
-    const channel = supabase
-      .channel("special_orders_realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "special_orders" },
-        (payload) => {
-          if (payload.eventType === "INSERT") {
-            setRequests((prev) => [payload.new as SpecialOrderRequest, ...prev]);
-          } else if (payload.eventType === "UPDATE") {
-            setRequests((prev) =>
-              prev.map((r) =>
-                r.id === (payload.new as SpecialOrderRequest).id
-                  ? (payload.new as SpecialOrderRequest)
-                  : r,
-              ),
-            );
-          } else if (payload.eventType === "DELETE") {
-            setRequests((prev) =>
-              prev.filter((r) => r.id !== (payload.old as { id: string }).id),
-            );
-          }
-        },
-      )
-      .subscribe((status) => {
-        setRealtimeState(status === "SUBSCRIBED" ? "live" : "connecting");
-      });
+    const subscription = subscribeToSpecialOrderRequests((eventType, record) => {
+      setRealtimeState("live");
+      if (!record) return;
+      const mapped = mapFromServiceRecord(record);
+      if (eventType === "INSERT") {
+        setRequests((prev) => [mapped, ...prev.filter((r) => r.id !== mapped.id)]);
+      } else if (eventType === "UPDATE") {
+        setRequests((prev) => prev.map((r) => (r.id === mapped.id ? mapped : r)));
+      } else if (eventType === "DELETE") {
+        setRequests((prev) => prev.filter((r) => r.id !== mapped.id));
+      }
+    });
+    setRealtimeState("live");
 
     return () => {
       setRealtimeState("connecting");
-      void supabase.removeChannel(channel);
+      void subscription.unsubscribe();
     };
   }, [loading, tableMissing]);
+
+  // ── Status transition handler ──────────────────────────────
+  const handleStatusChange = async (requestId: string, nextStatus: SpecialOrderStatus) => {
+    setUpdatingId(requestId);
+    try {
+      const updated = await updateSpecialOrderStatus(requestId, nextStatus);
+      const mapped = mapFromServiceRecord(updated);
+      setRequests((prev) => prev.map((r) => (r.id === requestId ? mapped : r)));
+      toast.success(
+        lang === "ar"
+          ? `تم تحديث حالة الطلب إلى: ${getStatusLabel(nextStatus, "ar")}`
+          : `Request status updated to: ${getStatusLabel(nextStatus, "en")}`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update status");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  // ── Walk-in / phone shortage quick-add handler ─────────────
+  const handleQuickAddSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!user?.id) return;
+    const normalizedPhone = normalizeEgyptianPhone(quickPhone);
+    if (!quickProduct.trim() || !quickName.trim() || !/^01[0125]\d{8}$/.test(normalizedPhone)) {
+      toast.error(
+        lang === "ar"
+          ? "يرجى إدخال اسم الدواء واسم العميل ورقم هاتف مصري صحيح (01XXXXXXXXX)."
+          : "Please enter medication name, customer name, and a valid Egyptian mobile number.",
+      );
+      return;
+    }
+
+    setQuickSubmitting(true);
+    try {
+      const parsedQty = quickQuantity.trim() ? Number(quickQuantity.trim()) : null;
+      const created = await submitSpecialOrder({
+        userId: user.id,
+        productName: quickProduct.trim(),
+        quantity: parsedQty && Number.isFinite(parsedQty) && parsedQty > 0 ? Math.trunc(parsedQty) : null,
+        requesterName: quickName.trim(),
+        requesterPhone: normalizedPhone,
+        requesterEmail: "",
+        notes: quickNotes.trim(),
+      });
+      const mapped = mapFromServiceRecord(created);
+      setRequests((prev) => [mapped, ...prev.filter((r) => r.id !== mapped.id)]);
+      setQuickProduct("");
+      setQuickQuantity("1");
+      setQuickName("");
+      setQuickPhone("");
+      setQuickNotes("");
+      setShowQuickAdd(false);
+      toast.success(
+        lang === "ar"
+          ? "تم تسجيل طلب النواقص في دفتر النواقص بنجاح."
+          : "Shortage request recorded in notebook.",
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not record shortage request");
+    } finally {
+      setQuickSubmitting(false);
+    }
+  };
 
   // ── Derived data ───────────────────────────────────────────
   const filteredRequests = useMemo(() => {
@@ -258,16 +356,20 @@ export default function SpecialOrdersManager() {
     });
   }, [activeTab, dateFrom, datePreset, dateTo, debouncedSearch, hasInvalidCustomRange, requests]);
 
-  const summary = useMemo(
-    () => ({
+  const summary = useMemo(() => {
+    const inStockRecoverable = requests.filter((r) => {
+      if (r.status === "fulfilled" || r.status === "cancelled") return false;
+      return findCatalogMatches(r.product_name).some((m) => (m.stock ?? 0) > 0);
+    }).length;
+    return {
       total: requests.length,
       submitted: requests.filter((r) => r.status === "submitted").length,
       reviewing: requests.filter((r) => r.status === "reviewing").length,
       fulfilled: requests.filter((r) => r.status === "fulfilled").length,
       cancelled: requests.filter((r) => r.status === "cancelled").length,
-    }),
-    [requests],
-  );
+      inStockRecoverable,
+    };
+  }, [findCatalogMatches, requests]);
 
   const tabs = useMemo(
     () =>
@@ -361,18 +463,14 @@ export default function SpecialOrdersManager() {
   return (
     <div className="space-y-6">
       {/* Metric cards */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         <AdminMetricCard
           label={lang === "ar" ? "إجمالي الطلبات" : "Total requests"}
           value={summary.total}
           note={
-            tableMissing
-              ? lang === "ar"
-                ? "الجدول غير موجود"
-                : "Table not available"
-              : lang === "ar"
-                ? "طلبات النواقص المحفوظة"
-                : "Saved special-order requests"
+            lang === "ar"
+              ? "طلبات النواقص المسجلة"
+              : "Recorded shortage requests"
           }
           icon={QueueListIcon}
         />
@@ -389,39 +487,127 @@ export default function SpecialOrdersManager() {
           tone="sky"
         />
         <AdminMetricCard
+          label={lang === "ar" ? "متوفر الآن بالمخزون" : "Available in stock now"}
+          value={summary.inStockRecoverable}
+          note={
+            lang === "ar"
+              ? "نواقص مفتوحة لها رصيد متاح للتواصل"
+              : "Open requests matching in-stock items"
+          }
+          icon={SparklesIcon}
+          tone="teal"
+        />
+        <AdminMetricCard
           label={lang === "ar" ? "تم التنفيذ" : "Fulfilled"}
           value={summary.fulfilled}
+          icon={CheckCircleIcon}
           tone="emerald"
         />
       </div>
 
-      <AdminErrorBanner
-        message={
-          tableMissing
-            ? lang === "ar"
-              ? "ميزة طلبات النواقص غير متاحة حالياً — جدول البيانات المطلوب غير موجود. هذا ليس معناه عدم وجود طلبات، بل أن الميزة نفسها معطّلة. يرجى التواصل مع الدعم الفني."
-              : "Special orders isn't available right now — the required database table is missing. This does not mean there are no requests; the feature itself is disabled. Please contact technical support."
-            : error
-        }
-      />
+      <AdminErrorBanner message={error} />
+
+      {/* Walk-in / phone shortage quick-add drawer */}
+      {showQuickAdd && (
+        <AdminSectionCard
+          eyebrow={lang === "ar" ? "إدخال سريع للكاونتر والهاتف" : "Counter & phone intake"}
+          title={lang === "ar" ? "تسجيل صنف ناقص لعميل" : "Log customer shortage request"}
+          description={
+            lang === "ar"
+              ? "سجّل الدواء غير المتوفر حالياً ليتم تنبيه الفريق فور استلامه في المخزون والتواصل مع العميل."
+              : "Record an out-of-stock medication request so staff can follow up as soon as stock is received."
+          }
+        >
+          <form onSubmit={handleQuickAddSubmit} className="grid gap-3 md:grid-cols-5">
+            <input
+              required
+              value={quickProduct}
+              onChange={(e) => setQuickProduct(e.target.value)}
+              placeholder={lang === "ar" ? "اسم الدواء / التركيز *" : "Medication name / strength *"}
+              className="admin-input h-11 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-800 md:col-span-2"
+            />
+            <input
+              required
+              value={quickName}
+              onChange={(e) => setQuickName(e.target.value)}
+              placeholder={lang === "ar" ? "اسم العميل *" : "Customer name *"}
+              className="admin-input h-11 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-800"
+            />
+            <input
+              required
+              dir="ltr"
+              value={quickPhone}
+              onChange={(e) => setQuickPhone(normalizeEgyptianPhone(e.target.value))}
+              placeholder="010XXXXXXXX *"
+              className="admin-input h-11 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-800"
+            />
+            <input
+              type="number"
+              min={1}
+              dir="ltr"
+              value={quickQuantity}
+              onChange={(e) => setQuickQuantity(e.target.value)}
+              placeholder={lang === "ar" ? "الكمية" : "Qty"}
+              className="admin-input h-11 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-800"
+            />
+            <input
+              value={quickNotes}
+              onChange={(e) => setQuickNotes(e.target.value)}
+              placeholder={
+                lang === "ar"
+                  ? "ملاحظات (الفرع، البديل المقبول، أو موعد التوفير المتوقع)..."
+                  : "Notes (branch, acceptable alternative, or expected arrival)..."
+              }
+              className="admin-input h-11 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-800 md:col-span-3"
+            />
+            <div className="flex items-center gap-2 md:col-span-2">
+              <button
+                type="submit"
+                disabled={quickSubmitting}
+                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-black text-white transition-colors hover:bg-teal-800 disabled:opacity-60"
+              >
+                <PlusIcon className="h-4 w-4" />
+                {quickSubmitting
+                  ? lang === "ar"
+                    ? "جارٍ الحفظ..."
+                    : "Saving..."
+                  : lang === "ar"
+                    ? "حفظ في دفتر النواقص"
+                    : "Save shortage"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowQuickAdd(false)}
+                className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-600 hover:bg-slate-50"
+              >
+                {lang === "ar" ? "إلغاء" : "Cancel"}
+              </button>
+            </div>
+          </form>
+        </AdminSectionCard>
+      )}
 
       <AdminSectionCard
-        eyebrow={lang === "ar" ? "طلبات النواقص" : "Special orders"}
-        title={lang === "ar" ? "متابعة الطلبات الخاصة" : "Special order intake"}
+        eyebrow={lang === "ar" ? "دفتر النواقص واستعادة الطلب" : "Shortage notebook & demand recovery"}
+        title={lang === "ar" ? "متابعة طلبات النواقص" : "Special order & shortage intake"}
         description={
-          tableMissing
-            ? lang === "ar"
-              ? "جدول الطلبات الخاصة غير موجود في قاعدة البيانات. يرجى إنشائه أولاً."
-              : "The special orders table is not available in the database. Please create it first."
-            : lang === "ar"
-              ? "عرض موحد لطلبات العملاء التي تحتاج مراجعة أو تواصل."
-              : "A single queue for customer special-order requests that need review or follow-up."
+          lang === "ar"
+            ? "طابور موحّد لطلبات العملاء للنواقص مع مطابقة فورية لرصيد الكتالوج والتواصل عبر واتساب أو الهاتف."
+            : "Unified shortage queue with live catalog stock matching and direct WhatsApp or phone follow-up."
         }
         bodyClassName="space-y-5 px-0 py-0"
         actions={
           !tableMissing && (
             <div className="flex flex-wrap gap-2">
-              {/* Filters toggle — matches OrdersManager pattern */}
+              <button
+                type="button"
+                onClick={() => setShowQuickAdd((prev) => !prev)}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-[1.2rem] bg-teal-700 px-4 text-sm font-black text-white shadow-sm transition-colors hover:bg-teal-800"
+              >
+                <PlusIcon className="h-4 w-4" />
+                {lang === "ar" ? "تسجيل نواقص جديد" : "Log Shortage"}
+              </button>
+
               <button
                 type="button"
                 onClick={() => setShowFilters((current) => !current)}
@@ -441,7 +627,6 @@ export default function SpecialOrdersManager() {
                 )}
               </button>
 
-              {/* Manual refresh */}
               <button
                 type="button"
                 onClick={() => void loadRequests(true)}
@@ -452,7 +637,6 @@ export default function SpecialOrdersManager() {
                 {lang === "ar" ? "تحديث" : "Refresh"}
               </button>
 
-              {/* Realtime indicator */}
               <span
                 className={cn(
                   "inline-flex h-11 items-center justify-center gap-2 rounded-[1.2rem] border px-4 text-sm font-bold",
@@ -479,7 +663,7 @@ export default function SpecialOrdersManager() {
           )
         }
       >
-        {/* Tab bar — always visible when table exists */}
+        {/* Tab bar */}
         {!tableMissing && (
           <div className="border-b border-slate-100 px-4 pt-4 md:px-6">
             <AdminTabBar
@@ -584,90 +768,141 @@ export default function SpecialOrdersManager() {
         <div className="px-4 pb-4 pt-4 md:px-6">
           {loading ? (
             <AdminTableSkeleton rows={5} />
-          ) : tableMissing ? (
-            <AdminEmptyState
-              title={
-                lang === "ar"
-                  ? "جدول الطلبات الخاصة غير متوفر"
-                  : "Special orders table not found"
-              }
-              description={
-                lang === "ar"
-                  ? "الرجاء إنشاء الجدول `special_orders` في مشروع Supabase لتفعيل هذه الميزة."
-                  : "Please create the `special_orders` table in your Supabase project to enable this feature."
-              }
-            />
           ) : filteredRequests.length === 0 ? (
             <AdminEmptyState
-              title={lang === "ar" ? "لا توجد طلبات مطابقة" : "No matching requests"}
+              title={lang === "ar" ? "لا توجد طلبات نواقص مطابقة" : "No matching shortage requests"}
               description={
                 lang === "ar"
-                  ? "جرّب تعديل التبويب أو التاريخ أو عبارة البحث."
-                  : "Try a different tab, date range, or search term."
+                  ? "استخدم زر (تسجيل نواقص جديد) لإضافة طلب عميل من الكاونتر أو الهاتف، أو عدّل الفلاتر."
+                  : "Use 'Log Shortage' to record a walk-in or phone medication request, or adjust your filters."
               }
             />
           ) : (
             <div className="grid gap-3">
               {filteredRequests.map((request) => {
                 const accent = getStatusAccentColor(request.status);
+                const matches = findCatalogMatches(request.product_name);
+                const inStockMatch = matches.find((m) => (m.stock ?? 0) > 0);
+                const isUpdating = updatingId === request.id;
+
                 return (
-                <article
-                  key={request.id}
-                  className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-150 hover:shadow-md hover:-translate-y-0.5"
-                  style={{ boxShadow: "0 1px 3px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.5)" }}
-                >
-                  <div className="h-[3px]" style={{ background: accent }} />
-                  <div className="p-4">
-                  <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-base font-black text-slate-950">
-                          {request.product_name}
-                        </p>
-                        <span
-                          className={cn(
-                            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wide",
-                            getStatusClasses(request.status),
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              "h-1.5 w-1.5 rounded-full",
-                              getStatusDot(request.status),
+                  <article
+                    key={request.id}
+                    className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-150 hover:shadow-md"
+                  >
+                    <div className="h-[3px]" style={{ background: accent }} />
+                    <div className="p-4">
+                      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-base font-black text-slate-950">
+                              {request.product_name}
+                            </p>
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wide",
+                                getStatusClasses(request.status),
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "h-1.5 w-1.5 rounded-full",
+                                  getStatusDot(request.status),
+                                )}
+                              />
+                              {getStatusLabel(request.status, lang)}
+                            </span>
+
+                            {inStockMatch && (
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-[11px] font-black text-teal-800">
+                                <SparklesIcon className="h-3.5 w-3.5 text-teal-600" />
+                                {lang === "ar"
+                                  ? `متوفر الآن بالمخزون (${inStockMatch.stock} وحدة — ${inStockMatch.price} ج.م)`
+                                  : `In Stock Now (${inStockMatch.stock} units — EGP ${inStockMatch.price})`}
+                              </span>
                             )}
-                          />
-                          {getStatusLabel(request.status, lang)}
-                        </span>
-                      </div>
+                          </div>
 
-                      <p className="mt-2 text-sm font-semibold text-slate-600">
-                        {request.requester_name}
-                        {" · "}
-                        <span dir="ltr">{request.requester_phone}</span>
-                        {request.requester_email ? ` · ${request.requester_email}` : ""}
-                      </p>
-
-                      {request.notes && (
-                        <div className="mt-2.5 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2.5">
-                          <p className="text-sm font-medium leading-6 text-slate-500">
-                            {request.notes}
+                          <p className="mt-2 text-sm font-semibold text-slate-600">
+                            {request.requester_name}
+                            {" · "}
+                            <span dir="ltr">{request.requester_phone}</span>
+                            {request.requester_email ? ` · ${request.requester_email}` : ""}
                           </p>
-                        </div>
-                      )}
-                    </div>
 
-                    <div className="shrink-0 space-y-1.5 text-sm font-semibold text-slate-500 md:text-end">
-                      <p className="text-xs">{formatDate(request.created_at, lang)}</p>
-                      <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-600">
-                        {lang === "ar" ? "الكمية" : "Qty"}:{" "}
-                        <span dir="ltr">
-                          {request.quantity ?? (lang === "ar" ? "غير محددة" : "—")}
-                        </span>
+                          {request.notes && (
+                            <div className="mt-2.5 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2.5">
+                              <p className="text-sm font-medium leading-6 text-slate-500">
+                                {request.notes}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="shrink-0 space-y-2 text-sm font-semibold text-slate-500 md:text-end">
+                          <p className="text-xs">{formatDate(request.created_at, lang)}</p>
+                          <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-600">
+                            {lang === "ar" ? "الكمية" : "Qty"}:{" "}
+                            <span dir="ltr">
+                              {request.quantity ?? (lang === "ar" ? "غير محددة" : "—")}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Action bar: status transitions + demand recovery contact */}
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-bold text-slate-400">
+                            {lang === "ar" ? "تغيير الحالة:" : "Set status:"}
+                          </span>
+                          {(["submitted", "reviewing", "fulfilled", "cancelled"] as SpecialOrderStatus[]).map(
+                            (st) => (
+                              <button
+                                key={st}
+                                type="button"
+                                disabled={isUpdating || request.status === st}
+                                onClick={() => void handleStatusChange(request.id, st)}
+                                className={cn(
+                                  "rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors disabled:opacity-50",
+                                  request.status === st
+                                    ? "border-slate-900 bg-slate-900 text-white"
+                                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                                )}
+                              >
+                                {getStatusLabel(st, lang)}
+                              </button>
+                            ),
+                          )}
+                        </div>
+
+                        {request.requester_phone && (
+                          <div className="flex items-center gap-2">
+                            <a
+                              href={`tel:${request.requester_phone}`}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                            >
+                              <PhoneIcon className="h-3.5 w-3.5 text-teal-600" />
+                              {lang === "ar" ? "اتصال" : "Call"}
+                            </a>
+                            <a
+                              href={buildWhatsAppFollowUpUrl(
+                                request.requester_phone,
+                                request.requester_name,
+                                request.product_name,
+                                lang,
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-black text-white hover:bg-emerald-700"
+                            >
+                              {lang === "ar" ? "إشعار واتساب بالتوافر" : "WhatsApp Availability"}
+                            </a>
+                          </div>
+                        )}
                       </div>
                     </div>
-                  </div>
-                  </div>
-                </article>
+                  </article>
                 );
               })}
             </div>

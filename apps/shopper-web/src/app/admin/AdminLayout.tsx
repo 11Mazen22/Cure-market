@@ -1,6 +1,6 @@
 /**
- * AdminLayout.tsx – Refined sticky header, role-aware routing, RTL/LTR support.
- * Modern clean design with light gradients, crisp typography, and subtle shadows.
+ * AdminLayout.tsx – Refined sticky header, role-aware routing, RTL/LTR support,
+ * and persistent Contextual AI Business Operator drawer.
  */
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
@@ -9,16 +9,26 @@ import {
   ArrowLeftOnRectangleIcon,
   ArrowTopRightOnSquareIcon,
   Bars3Icon,
+  SparklesIcon,
 } from "@heroicons/react/24/outline";
 import { useAuth } from "../../contexts/AuthContext";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { getMerchantBrandName } from "../../config/merchantConfig";
 
 import AdminSidebar from "./AdminSidebar";
+import AdminContextualAiDrawer from "./AdminContextualAiDrawer";
 
 const SIDEBAR_STORAGE_KEY = "curemarket_admin_sidebar_collapsed";
 
 function getAdminRouteMeta(pathname: string, lang: "ar" | "en") {
+  if (pathname.startsWith("/admin/pos"))
+    return {
+      title: lang === "ar" ? "نقطة البيع والكاشير" : "POS & Cashier Counter",
+      subtitle: lang === "ar"
+        ? "صرف فوري بالكاونتر مع فحص الباركود، تخصيص التشغيلات FEFO، بوابة الوصفات، والترحيل المباشر للخزينة."
+        : "Walk-in counter sales with barcode scan, FEFO batch preview, Rx safety gate, and live cashier shift posting.",
+    };
+
   if (pathname.startsWith("/admin/orders"))
     return {
       title: lang === "ar" ? "إدارة الطلبات" : "Orders",
@@ -29,13 +39,19 @@ function getAdminRouteMeta(pathname: string, lang: "ar" | "en") {
 
   if (pathname.startsWith("/admin/special-orders"))
     return {
-      title: lang === "ar" ? "طلبات النواقص" : "Special orders",
+      title: lang === "ar" ? "دفتر النواقص" : "Shortage Notebook",
       subtitle: lang === "ar"
-        ? "طابور موحّد لطلبات العملاء الخاصة التي تحتاج مراجعة أو متابعة."
-        : "A single queue for customer special-order requests that need review or follow-up.",
+        ? "طابور موحّد لطلبات العملاء للنواقص مع مطابقة فورية لرصيد الكتالوج والتواصل."
+        : "Unified queue for medication shortage requests with live catalog stock matching.",
     };
 
-
+  if (pathname.startsWith("/admin/returns"))
+    return {
+      title: lang === "ar" ? "المرتجعات والاسترداد" : "Returns & Refunds",
+      subtitle: lang === "ar"
+        ? "مراجعة طلبات الإرجاع، فحص حالة الأصناف، وإتمام الاسترداد المالي بأمان."
+        : "Review return requests, inspect item condition, and process audited refunds.",
+    };
 
   if (pathname.startsWith("/admin/products/fast-entry"))
     return {
@@ -53,10 +69,36 @@ function getAdminRouteMeta(pathname: string, lang: "ar" | "en") {
         : "Direct control over the catalog, stock levels, and product alerts.",
     };
 
+  if (pathname.startsWith("/admin/labels"))
+    return {
+      title: lang === "ar" ? "طباعة الباركود" : "Barcode Labels",
+      subtitle: lang === "ar"
+        ? "تصميم وطباعة ملصقات الباركود والتسعير للأصناف والتشغيلات بمقاسات متعددة."
+        : "Configure and print product and batch barcode shelf labels.",
+    };
+
+  if (pathname.startsWith("/admin/inventory-batches"))
+    return {
+      title: lang === "ar" ? "التشغيلات والصلاحية (FEFO)" : "Batch Inventory & Expiry",
+      subtitle: lang === "ar"
+        ? "استلام التشغيلات، مراقبة تواريخ الصلاحية، شطب التالف، وخطة الصرف وفق الأقرب انتهاءً (FEFO)."
+        : "Receive batch lots, track expiry windows, write off expired stock, and run FEFO allocation.",
+    };
+
+  if (pathname.startsWith("/admin/inventory-adjustments"))
+    return {
+      title: lang === "ar" ? "تسويات وحركات المخزون" : "Stock Adjustments & Movements",
+      subtitle: lang === "ar"
+        ? "تسوية الرصيد الفعلي للرفوف ومراجعة سجل حركات الأصناف المدقق."
+        : "Audited physical shelf adjustments and complete stock movement ledger.",
+    };
+
   if (pathname.startsWith("/admin/promotions"))
     return {
       title: lang === "ar" ? "العروض" : "Promotions",
-      subtitle: lang === "ar" ? "أدر الخصومات المجدولة والمنتجات بحفظ معاملات محكم." : "Manage scheduled discounts and product assignments with transactional saves.",
+      subtitle: lang === "ar"
+        ? "أدر الخصومات المجدولة والمنتجات بحفظ معاملات محكم."
+        : "Manage scheduled discounts and product assignments with transactional saves.",
     };
 
   if (pathname.startsWith("/admin/prescriptions"))
@@ -65,6 +107,38 @@ function getAdminRouteMeta(pathname: string, lang: "ar" | "en") {
       subtitle: lang === "ar"
         ? "مراجعة الوصفات المرفوعة وطلبات إعادة الصرف بدقة وسرعة."
         : "Review uploaded customer prescriptions and refill requests.",
+    };
+
+  if (pathname.startsWith("/admin/finance"))
+    return {
+      title: lang === "ar" ? "غرفة المالية والأرباح" : "Finance & Profit Cockpit",
+      subtitle: lang === "ar"
+        ? "الإيراد المحقق، تكلفة البضاعة المباعة، المصروفات، ورديات الكاشير، والتقارير المصدرة."
+        : "Authoritative realized revenue, COGS, operating expenses, cashier shifts, and exports.",
+    };
+
+  if (pathname.startsWith("/admin/purchasing"))
+    return {
+      title: lang === "ar" ? "المشتريات والموردون" : "Purchasing & Suppliers",
+      subtitle: lang === "ar"
+        ? "إدارة الموردين، فواتير الشراء، سداد المستحقات، واستلام البضاعة في المخزون."
+        : "Manage suppliers, purchase invoices, payable settlements, and audited stock receiving.",
+    };
+
+  if (pathname.startsWith("/admin/insurance"))
+    return {
+      title: lang === "ar" ? "مطالبات التأمين الطبي" : "Insurance Claims & Receivables",
+      subtitle: lang === "ar"
+        ? "متابعة مطالبات شركات التأمين، المبالغ المعتمدة، والتحصيلات."
+        : "Track insurance carrier claims, approved coverage amounts, and settlements.",
+    };
+
+  if (pathname.startsWith("/admin/branches"))
+    return {
+      title: lang === "ar" ? "الفروع ومناطق التوصيل" : "Branches & Delivery Zones",
+      subtitle: lang === "ar"
+        ? "إدارة شبكة الفروع، المخزون الفرعي، ونطاقات التغطية الجغرافية."
+        : "Manage pharmacy branches, branch stock summaries, and delivery polygons.",
     };
 
   if (pathname.startsWith("/admin/staff"))
@@ -83,12 +157,28 @@ function getAdminRouteMeta(pathname: string, lang: "ar" | "en") {
         : "Manage customer accounts, permissions, suspensions, and deletions from one panel.",
     };
 
+  if (pathname.startsWith("/admin/audit"))
+    return {
+      title: lang === "ar" ? "سجل التدقيق والنشاط" : "Security & Audit Log",
+      subtitle: lang === "ar"
+        ? "سجل غير قابل للتعديل لكافة الإجراءات الإدارية والمحاسبية الحساسة."
+        : "Immutable audit trail of sensitive administrative, inventory, and financial operations.",
+    };
+
   if (pathname.startsWith("/admin/notifications"))
     return {
       title: lang === "ar" ? "الإشعارات" : "Notifications",
       subtitle: lang === "ar"
         ? "أرسل إشعارات فورية لجميع المستخدمين أو مستخدم محدد عبر Supabase Realtime."
         : "Push real-time notifications to all users or a specific user via Supabase Realtime.",
+    };
+
+  if (pathname.startsWith("/admin/ai"))
+    return {
+      title: lang === "ar" ? "عمليات المشغل الذكي (AI)" : "AI Business Operator",
+      subtitle: lang === "ar"
+        ? "مركز تشغيل الذكاء الاصطناعي، سجل الأدوات المدققة، وحالة النماذج."
+        : "AI Business Operator console, audited tool runner, and model registry health.",
     };
 
   return {
@@ -108,6 +198,7 @@ export default function AdminLayout() {
   // ── All hooks must run unconditionally before any early return ────────────
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
 
   const routeMeta = useMemo(
     () => getAdminRouteMeta(location.pathname, lang),
@@ -144,8 +235,6 @@ export default function AdminLayout() {
   useEffect(() => {
     document.title = `${routeMeta.title} | ${lang === "ar" ? "لوحة الإدارة" : `${getMerchantBrandName("en")} Admin`}`;
   }, [lang, routeMeta.title]);
-
-
 
   const todayLabel = useMemo(
     () => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-EG", {
@@ -196,8 +285,8 @@ export default function AdminLayout() {
         <>
           <button
             type="button"
-            className="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-[3px] lg:hidden"
             onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-[3px] lg:hidden"
             aria-label={lang === "ar" ? "إغلاق القائمة" : "Close navigation"}
           />
           <AdminSidebar
@@ -245,12 +334,22 @@ export default function AdminLayout() {
               </div>
             </div>
 
-            {/* Right: date + user chip + actions */}
+            {/* Right: date + AI Operator launcher + user chip + actions */}
             <div className="flex shrink-0 items-center gap-2 md:gap-2.5">
               {/* Date pill — visible on large screens */}
               <div className="hidden rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-500 2xl:block">
                 {todayLabel}
               </div>
+
+              {/* Contextual AI Business Operator button */}
+              <button
+                type="button"
+                onClick={() => setAiDrawerOpen(true)}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3.5 text-xs font-black text-teal-800 shadow-sm transition-colors hover:bg-teal-100"
+              >
+                <SparklesIcon className="h-4 w-4 text-teal-600" />
+                <span>{lang === "ar" ? "المشغل الذكي" : "AI Operator"}</span>
+              </button>
 
               {/* User chip — visible when space allows */}
               <div className="hidden items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm xl:flex">
@@ -299,6 +398,15 @@ export default function AdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Persistent Contextual AI Business Operator Drawer */}
+      <AdminContextualAiDrawer
+        open={aiDrawerOpen}
+        onClose={() => setAiDrawerOpen(false)}
+        pathname={location.pathname}
+        lang={lang}
+        userRole={user?.role ?? "pharmacist"}
+      />
     </div>
   );
 }

@@ -36,9 +36,12 @@ import {
   type ExpenseRecord,
   type FinancialDataGap,
   type FinancialSummary,
+  type SalesMixReport,
+  buildFinancialReportCsv,
   closeCashShift,
   getCashShiftReport,
   getFinancialSummary,
+  getSalesMix,
   listCostRecords,
   listExpenses,
   listOpenCashShifts,
@@ -101,6 +104,7 @@ export default function FinanceCockpit() {
   const [range, setRange] = useState<RangeKey>("30d");
   const [tab, setTab] = useState<TabKey>("overview");
   const [summary, setSummary] = useState<FinancialSummary | null>(null);
+  const [salesMix, setSalesMix] = useState<SalesMixReport | null>(null);
   const [costs, setCosts] = useState<CostRecord[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
   const [gaps, setGaps] = useState<FinancialDataGap[]>([]);
@@ -144,12 +148,14 @@ export default function FinanceCockpit() {
     setLoading(true);
     setError("");
     try {
-      const [s, c, e] = await Promise.all([
+      const [s, c, e, mix] = await Promise.all([
         getFinancialSummary(windowParams),
         listCostRecords(),
         listExpenses(),
+        getSalesMix({ ...windowParams, limit: 15 }).catch(() => null),
       ]);
       setSummary(s);
+      setSalesMix(mix);
       setCosts(c);
       setExpenses(e);
       setGaps(s.data_gaps);
@@ -159,6 +165,34 @@ export default function FinanceCockpit() {
       setLoading(false);
     }
   }, [windowParams]);
+
+  const handleExportCsv = useCallback(() => {
+    if (!summary) return;
+    const csv = buildFinancialReportCsv(summary, salesMix);
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `curemarket-financial-report-${summary.window.from}-to-${summary.window.to}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }, [salesMix, summary]);
+
+  const handleExportJson = useCallback(() => {
+    if (!summary) return;
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      summary,
+      salesMix,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `curemarket-financial-report-${summary.window.from}-to-${summary.window.to}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }, [salesMix, summary]);
 
   useEffect(() => {
     void load();
@@ -386,6 +420,32 @@ export default function FinanceCockpit() {
                 {r.key === "all" ? (isAr ? "الكل" : "All") : r.key.toUpperCase()}
               </button>
             ))}
+
+            {summary && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                >
+                  {isAr ? "تصدير CSV" : "Export CSV"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportJson}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                >
+                  {isAr ? "تصدير JSON" : "Export JSON"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                >
+                  {isAr ? "طباعة التقرير" : "Print Report"}
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -654,6 +714,63 @@ export default function FinanceCockpit() {
                   </div>
                 </div>
               </div>
+
+              {/* Sales Mix by Product (get_sales_mix) */}
+              {salesMix && (
+                <div className="mt-6 border-t border-slate-200 pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-400">
+                        {isAr ? "حسب الصنف (المزيج البيعي)" : "By Product (Sales Mix)"}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {isAr
+                          ? "الأصناف المسلّمة في الفترة المختارة؛ يظهر مجمل الربح فقط للأصناف التي لها سعر تكلفة مسجل."
+                          : "Delivered items in the selected window; gross profit is computed only where unit cost is recorded."}
+                      </p>
+                    </div>
+                  </div>
+
+                  {salesMix.products.length === 0 ? (
+                    <p className="mt-3 text-xs text-slate-400">
+                      {isAr ? "لا توجد أصناف مسلّمة في هذه الفترة." : "No delivered product lines in this window."}
+                    </p>
+                  ) : (
+                    <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                      <table className="w-full text-sm">
+                        <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                          <tr>
+                            <th className="px-3 py-2 text-start font-bold">{isAr ? "الصنف" : "Product"}</th>
+                            <th className="px-3 py-2 text-end font-bold">{isAr ? "الكمية" : "Qty"}</th>
+                            <th className="px-3 py-2 text-end font-bold">{isAr ? "الإيراد المحقق" : "Billed Revenue"}</th>
+                            <th className="px-3 py-2 text-end font-bold">{isAr ? "تكلفة الوحدة" : "Unit Cost"}</th>
+                            <th className="px-3 py-2 text-end font-bold">{isAr ? "مجمل الربح" : "Gross Profit"}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {salesMix.products.map((item) => (
+                            <tr key={item.productId}>
+                              <td className="px-3 py-2 font-semibold text-slate-800">
+                                {isAr ? item.nameAr || item.name : item.name || item.nameAr}
+                              </td>
+                              <td className="px-3 py-2 text-end text-slate-600">{fmtInt(item.quantity, lang)}</td>
+                              <td className="px-3 py-2 text-end font-bold text-slate-900">
+                                {fmtMoney(item.billedRevenue, lang)}
+                              </td>
+                              <td className="px-3 py-2 text-end text-slate-600">
+                                {fmtMoney(item.unitCost, lang)}
+                              </td>
+                              <td className="px-3 py-2 text-end font-bold text-teal-800">
+                                {fmtMoney(item.grossProfit, lang)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
             </AdminSectionCard>
           </div>
         )}

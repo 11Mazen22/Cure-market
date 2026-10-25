@@ -221,6 +221,12 @@ function getRouteMeta(pathname: string, lang: "ar" | "en") {
         ? "راجع الأسئلة الشائعة والشحن والإرجاع والخصوصية والشروط في منطقة دعم أكثر تنظيماً."
         : "Review FAQ, shipping, returns, privacy, and terms in a more structured support area.",
     },
+    solutions: {
+      title: isAr ? "حلول الصيدلية الذكية" : "Pharmacy Solutions",
+      description: isAr
+        ? "منصة رقمية متكاملة لإدارة الصيدليات والمتجر الإلكتروني ونقاط البيع والذكاء الاصطناعي."
+        : "Unified digital pharmacy storefront, ERP, POS, FEFO batch inventory, and AI operations.",
+    },
   } as const;
 
   if (pathname === "/") return homeMeta;
@@ -236,6 +242,7 @@ function getRouteMeta(pathname: string, lang: "ar" | "en") {
   if (pathname === "/profile") return metaMap.profile;
   if (pathname === "/checkout") return metaMap.checkout;
   if (pathname === "/returns") return metaMap.returns;
+  if (pathname === "/solutions" || pathname === "/pharmacy-solutions") return metaMap.solutions;
   if (["/shipping", "/returns", "/faq", "/terms", "/privacy"].includes(pathname))
     return metaMap.support;
 

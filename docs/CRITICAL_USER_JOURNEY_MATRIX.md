@@ -145,6 +145,16 @@ Evidence: `docs/evidence/session-17/`.
 harness remains 0/17 - production-with-synthetic-fixtures is a mitigation, not a closure of `B-02`.
 Evidence: `docs/evidence/session-17/`.
 
+## 2e. Session-20 unified implementation & Amedra parity updates (2026-10-25)
+
+Session 20 completed the 27-route / 254-control-pattern / 20-workflow Amedra functional parity reconciliation (`docs/AMEDRA_PARITY_AND_TRACEABILITY_MATRIX.md`) and closed the remaining UI/service workflow gaps without mutating live production rows:
+
+| ID | Session-20 update | Status |
+| :--- | :--- | :--- |
+| `UJ-11` | Customer `/special-orders` (`SpecialOrders.tsx`) now writes directly to `public.special_order_requests` via `submitSpecialOrder` whenever authenticated, and Admin `/admin/special-orders` (`SpecialOrdersManager.tsx`) now queries `special_order_requests`, supports Walk-in/Phone quick-add, status transitions (`submitted` -> `reviewing` -> `fulfilled`/`cancelled`), and live catalog availability matching (`متوفر الآن بالمخزون`) with WhatsApp customer notification. | **PASS** (DB probe Session 14 + Session 20 full UI/service wiring) |
+| `UJ-14` | Admin console expanded to 19 routes with `/admin/pos` (`PosWorkspace.tsx` + `posEngine.ts` + `posEngine.test.ts` `10/10`), `/admin/labels` (`BarcodeLabelsManager.tsx`), `/admin/finance` Sales Mix (`get_sales_mix`) & CSV/JSON/Print export (`financialApi.test.ts`), 8 operational quick-action launchers on `DashboardOverview.tsx`, and the persistent Contextual AI Business Operator drawer (`AdminContextualAiDrawer.tsx`) across all admin screens. | **PASS (authz + T3 unit `33/33` + T4 build)** |
+| `UJ-17` | Added white-label `/solutions` (`/pharmacy-solutions`) page (`PharmacySolutions.tsx`); `check-white-label.mjs` and `check-no-secrets.mjs` PASS (`exit 0`). | **PASS (gate)** |
+
 ## 2. Aggregate view
 
 | Dimension | Formal staging harness | Session-14 production verification |

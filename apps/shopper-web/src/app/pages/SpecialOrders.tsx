@@ -1,5 +1,6 @@
 import { logger } from "../../lib/logger";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -17,12 +18,13 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { normalizeEgyptianPhone } from "../config";
 import { getMerchantBrandName } from "../../config/merchantConfig";
+import { submitSpecialOrder } from "../../services/specialOrdersApi";
 import { ActionBand, BrandActionGroup, PageHero } from "../components/BrandPrimitives";
 import { cn } from "../components/UI";
 import { useIsShopperShell } from "../components/ui/use-mobile";
 import { ShopperActionCluster, ShopperPage, ShopperSectionHeader, ShopperStatusBanner, ShopperSurface } from "../components/ShopperPrimitives";
 
-// Web3Forms access key from environment (blank = submissions disabled)
+// Optional Web3Forms access key from environment (secondary email notification when configured)
 const WEB3FORMS_ACCESS_KEY = (import.meta.env.VITE_WEB3FORMS_ACCESS_KEY ?? "").trim();
 
 type FormData = {
@@ -120,18 +122,20 @@ export default function SpecialOrders() {
     return errs;
   };
 
+  const canSubmit = Boolean(user?.id || WEB3FORMS_ACCESS_KEY);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs = validateForm();
     setErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
-    if (!WEB3FORMS_ACCESS_KEY) {
+    if (!canSubmit) {
       setStatus("error");
       setErrorMessage(
         lang === "ar"
-          ? "تعذر إرسال الطلب — خدمة إرسال طلبات التوفير غير مُهيأة في هذه البيئة."
-          : "Could not send request — the special-order submission service is not configured in this environment.",
+          ? "يرجى تسجيل الدخول لإرسال طلب توفير الدواء وحفظه في دفتر النواقص بالصيدلية."
+          : "Please sign in to submit your medication request and save it to the pharmacy shortage notebook.",
       );
       setTimeout(() => setStatus("idle"), 6000);
       return;
@@ -141,44 +145,71 @@ export default function SpecialOrders() {
     setErrorMessage("");
 
     try {
-      const formData = new FormData();
-      formData.append("access_key", WEB3FORMS_ACCESS_KEY);
-      formData.append("subject", `طلب توفير دواء: ${form.medicationName}`);
-      formData.append("from_name", `${getMerchantBrandName("en")} Shortages`);
-      formData.append("Patient Name", form.patientName);
-      formData.append("Phone", normalizeEgyptianPhone(form.phone));
-      formData.append("Medication Name", form.medicationName);
-      if (form.strengthForm) formData.append("Strength / Form", form.strengthForm);
-      if (form.quantity) formData.append("Quantity", form.quantity);
-      if (form.notes) formData.append("Notes", form.notes);
+      const normalizedPhone = normalizeEgyptianPhone(form.phone);
+      const combinedNotes = [
+        form.strengthForm.trim()
+          ? `${lang === "ar" ? "التركيز/الشكل" : "Strength/Form"}: ${form.strengthForm.trim()}`
+          : "",
+        form.notes.trim(),
+      ]
+        .filter(Boolean)
+        .join(" | ");
 
-      // Additional context for email
-      formData.append("_subject", `New Shortage Request: ${form.medicationName} from ${form.patientName}`);
-      formData.append("_template", "box");
+      let persistedToDb = false;
 
-      const response = await fetch("https://api.web3forms.com/submit", {
-        method: "POST",
-        body: formData,
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setStatus("success");
-        // Reset form except maybe phone/name?
-        setForm({
-          patientName: user?.fullName?.trim() || "",
-          phone: user?.phone ? normalizeEgyptianPhone(user.phone) : "",
-          medicationName: "",
-          strengthForm: "",
-          quantity: "",
-          notes: "",
+      if (user?.id) {
+        await submitSpecialOrder({
+          userId: user.id,
+          productName: form.medicationName.trim(),
+          notes: combinedNotes,
+          quantity: form.quantity.trim() ? Number(form.quantity.trim()) : null,
+          requesterName: form.patientName.trim(),
+          requesterPhone: normalizedPhone,
+          requesterEmail: user.email?.trim() || "",
         });
-        setErrors({});
-        setTimeout(() => setStatus("idle"), 6000);
-      } else {
-        throw new Error(data.message || "Submission failed");
+        persistedToDb = true;
       }
+
+      if (WEB3FORMS_ACCESS_KEY) {
+        try {
+          const formData = new FormData();
+          formData.append("access_key", WEB3FORMS_ACCESS_KEY);
+          formData.append("subject", `طلب توفير دواء: ${form.medicationName}`);
+          formData.append("from_name", `${getMerchantBrandName("en")} Shortages`);
+          formData.append("Patient Name", form.patientName);
+          formData.append("Phone", normalizedPhone);
+          formData.append("Medication Name", form.medicationName);
+          if (form.strengthForm) formData.append("Strength / Form", form.strengthForm);
+          if (form.quantity) formData.append("Quantity", form.quantity);
+          if (form.notes) formData.append("Notes", form.notes);
+          formData.append("_subject", `New Shortage Request: ${form.medicationName} from ${form.patientName}`);
+          formData.append("_template", "box");
+
+          const response = await fetch("https://api.web3forms.com/submit", {
+            method: "POST",
+            body: formData,
+          });
+          const data = await response.json();
+          if (!data.success && !persistedToDb) {
+            throw new Error(data.message || "Submission failed");
+          }
+        } catch (web3Error) {
+          if (!persistedToDb) throw web3Error;
+          logger.warn("Web3Forms secondary notification failed after DB save:", web3Error);
+        }
+      }
+
+      setStatus("success");
+      setForm({
+        patientName: user?.fullName?.trim() || "",
+        phone: user?.phone ? normalizeEgyptianPhone(user.phone) : "",
+        medicationName: "",
+        strengthForm: "",
+        quantity: "",
+        notes: "",
+      });
+      setErrors({});
+      setTimeout(() => setStatus("idle"), 6000);
     } catch (error) {
       logger.error("Shortage request error:", error);
       setStatus("error");
@@ -238,12 +269,22 @@ export default function SpecialOrders() {
         </div>
       )}
 
-      {!WEB3FORMS_ACCESS_KEY && status !== "error" && (
-        <div className="relative mb-6 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-800">
-          <AlertTriangle className="h-5 w-5 flex-shrink-0" />
-          {lang === "ar"
-            ? "طلبات توفير الأدوية غير متاحة في هذه البيئة — خدمة إرسال الطلبات غير مُهيأة (عرض محلي)."
-            : "Special-order requests are unavailable in this environment — the submission service is not configured (local preview)."}
+      {!canSubmit && status !== "error" && (
+        <div className="relative mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-800">
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="h-5 w-5 flex-shrink-0" />
+            <span>
+              {lang === "ar"
+                ? "يرجى تسجيل الدخول لإرسال طلب توفير الدواء وحفظه مباشرة في دفتر نواقص الصيدلية."
+                : "Please sign in to submit your medication request directly into the pharmacy shortage notebook."}
+            </span>
+          </div>
+          <Link
+            to="/login"
+            className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-xs font-black text-white transition-colors hover:bg-teal-800"
+          >
+            {lang === "ar" ? "تسجيل الدخول" : "Sign In"}
+          </Link>
         </div>
       )}
 
@@ -370,7 +411,7 @@ export default function SpecialOrders() {
 
         <button
           type="submit"
-          disabled={status === "loading" || !WEB3FORMS_ACCESS_KEY}
+          disabled={status === "loading" || !canSubmit}
           className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-teal-700 px-6 text-sm font-black text-white transition-all hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
           style={{ height: "3.25rem" }}
         >

@@ -32,6 +32,34 @@ ordered without an approved prescription; an owner decision plus a regression ru
 release `NOT READY`.** No push (local branch is 12 commits ahead of `origin/main`), no force-push, no
 billable resource. Evidence: `SESSION_17_EXECUTION_REPORT.md`, `docs/evidence/session-17/`.
 
+**Session 20 (2026-10-25) headline:** executed the **Ultimate Unified Master Implementation Directive**
+and reconciled the complete **Amedra Master System Blueprint** (`27` routes `R01`–`R27`, `100` DOM-type
+rows, `254` normalized control patterns `CP-*`, `20` workflow scenarios `S-01`–`S-20`, `21` runtime GET
+API paths, `8` modals, `12` safe tests, and `7` findings `F-01`–`F-07`) in
+`docs/AMEDRA_PARITY_AND_TRACEABILITY_MATRIX.md` with **zero Amedra brand, URL, timezone, or tenant-data
+contamination**. Shipped the missing operational workspaces end-to-end: (1) **Dedicated POS & Cashier
+Counter (`/admin/pos`)** (`PosWorkspace.tsx`, `posEngine.ts`, `tests/posEngine.test.ts` `10/10`) with
+cash-shift linking (`open_cash_shift`), barcode lookup, Pack vs Strip unit pricing & integer pack
+deduction, `POS-GUARD-01` empty-basket discount block (`"أضف أصنافاً للفاتورة أولاً"`), `POS-RX-GATE-01`
+prescription gate, live FEFO batch allocation preview (`allocate_batches_fefo`), insurance co-pay split
+(`record_insurance_claim`), Hold/Resume baskets, audited stock/cash execution (`adjust_inventory`,
+`post_cash_entry`), and Thermal (`80mm`/`58mm`) + `A4` receipt printing; (2) **Barcode Label Printing
+(`/admin/labels`)** (`BarcodeLabelsManager.tsx`) with `CODE128`/`EAN13` SVG barcodes, `38×25mm`/
+`50×25mm`/`40×30mm`/custom `mm` presets, and uniform vs stock-balance label counts; (3) **Shortage
+Notebook & Demand Recovery (`/special-orders` & `/admin/special-orders`)** (`SpecialOrders.tsx`,
+`SpecialOrdersManager.tsx`) connected to `public.special_order_requests` with Walk-in/Phone quick-add,
+status transitions, and live catalog availability matching (`متوفر الآن بالمخزون`) + one-click WhatsApp
+customer recovery; (4) **Financial Cockpit Sales Mix & Audited Report Exports (`/admin/finance`)**
+(`getSalesMix` / `get_sales_mix` RPC, `buildFinancialReportCsv` preserving `NOT_AVAILABLE` on `null`
+metrics); (5) **Persistent Contextual AI Business Operator (`AdminContextualAiDrawer.tsx`)** across all
+19 `/admin/*` routes (`Ask`, `Analyze`, `Prepare`, `Execute`, `Report` modes, 6 stages, `409
+confirmation_required` approval gate, keeping all 12 deployed Edge Functions `B-04` byte-identical); and
+(6) **Storefront Pharmacy Solutions (`/solutions` & `/pharmacy-solutions`)** (`PharmacySolutions.tsx`).
+Full battery green: `npm run lint` (`exit 0`), `npm run test:shopper-web` (`33/33`),
+`npm run test:domain-prescriptions` (`15/15`), `npm run test:ai-gateway` (`123/123` — `171/171` total
+automated tests), and `npm run build` (`exit 0`). Evidence: `SESSION_20_EXECUTION_REPORT.md`,
+`AMEDRA_PARITY_AND_TRACEABILITY_MATRIX.md`.
+
 **Session 19 (2026-10-21) headline:** the admin panel had **no financial engine** — its only money source,
 `get_orders_dashboard()`, summed every order ever placed (cancelled included) and leaked the totals to
 pharmacists: **4,285.41 EGP shown against a true realized revenue of 466.00 (8.2x overstated)**. This

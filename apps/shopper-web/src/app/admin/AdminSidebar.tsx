@@ -15,8 +15,10 @@ import {
   HeartIcon,
   HomeIcon,
   InboxStackIcon,
+  QrCodeIcon,
   ScaleIcon,
   ShieldCheckIcon,
+  ShoppingBagIcon,
   Squares2X2Icon,
   SparklesIcon,
   TruckIcon,
@@ -74,11 +76,12 @@ interface NavSection {
 const ALL_SECTIONS: NavSection[] = [
   {
     key: "overview",
-    labelAr: "الرئيسية",
-    labelEn: "Overview",
+    labelAr: "الرئيسية ونقطة البيع",
+    labelEn: "Overview & POS",
     icon: Squares2X2Icon,
     items: [
       { to: "/admin", end: true, labelAr: "لوحة المؤشرات", labelEn: "Dashboard", hintAr: "النبض اليومي والمؤشرات", hintEn: "Live KPIs and daily pulse", icon: HomeIcon, allowedRoles: ["admin", "manager", "pharmacist"] },
+      { to: "/admin/pos", labelAr: "نقطة البيع والكاشير", labelEn: "POS & Cashier", hintAr: "بيع الكاونتر والباركود وFEFO", hintEn: "Counter sales, barcode & FEFO", icon: ShoppingBagIcon, allowedRoles: ["admin", "manager", "pharmacist"] },
     ],
   },
   {
@@ -101,7 +104,7 @@ const ALL_SECTIONS: NavSection[] = [
     icon: ClipboardDocumentListIcon,
     items: [
       { to: "/admin/orders", labelAr: "إدارة الطلبات", labelEn: "Orders", hintAr: "متابعة حالات الطلبات", hintEn: "Track and update order states", icon: ClipboardDocumentListIcon, allowedRoles: ["admin", "manager"] },
-      { to: "/admin/special-orders", labelAr: "طلبات النواقص", labelEn: "Special Orders", hintAr: "طلبات تحتاج متابعة يدوية", hintEn: "Requests needing manual review", icon: InboxStackIcon, allowedRoles: ["admin", "manager", "pharmacist"] },
+      { to: "/admin/special-orders", labelAr: "دفتر النواقص", labelEn: "Shortage Notebook", hintAr: "طلبات النواقص ومطابقة الرصيد", hintEn: "Shortage requests & stock recovery", icon: InboxStackIcon, allowedRoles: ["admin", "manager", "pharmacist"] },
       { to: "/admin/returns", labelAr: "المرتجعات والاسترداد", labelEn: "Returns & Refunds", hintAr: "الإرجاع والفحص والاسترداد", hintEn: "Return requests, inspection, refunds", icon: ArrowUturnLeftIcon, allowedRoles: ["admin", "manager", "pharmacist"] },
     ],
   },
@@ -113,6 +116,7 @@ const ALL_SECTIONS: NavSection[] = [
     items: [
       { to: "/admin/products/fast-entry", labelAr: "الإدخال السريع", labelEn: "Fast Entry", hintAr: "باركود وصورة وحفظ سريع", hintEn: "Barcode scan, snapshot, save", icon: VideoCameraIcon, allowedRoles: ["admin", "manager", "pharmacist"] },
       { to: "/admin/products", end: true, labelAr: "كتالوج المنتجات", labelEn: "Product Catalog", hintAr: "الكتالوج والمخزون الكامل", hintEn: "Full catalog and stock levels", icon: CubeIcon, allowedRoles: ["admin", "manager", "pharmacist"] },
+      { to: "/admin/labels", labelAr: "طباعة الباركود", labelEn: "Barcode Labels", hintAr: "ملصقات الباركود والتسعير للأصناف", hintEn: "Shelf and product barcode labels", icon: QrCodeIcon, allowedRoles: ["admin", "manager", "pharmacist"] },
       { to: "/admin/branches", labelAr: "الفروع ومناطق التوصيل", labelEn: "Branches & Zones", hintAr: "نظرة على الفروع والموظفين ومناطق التوصيل", hintEn: "Branch network, staff, delivery zones", icon: BuildingStorefrontIcon, allowedRoles: ["admin"] },
       { to: "/admin/promotions", labelAr: "العروض", labelEn: "Promotions", hintAr: "عروض مجدولة وأسعار محكمة", hintEn: "Scheduled, controlled discounts", icon: TagIcon, allowedRoles: ["admin", "manager"] },
     ],
@@ -374,7 +378,6 @@ export default function AdminSidebar({
                           >
                             {({ isActive }) => (
                               <>
-                                {/* Clear active marker in either writing direction. */}
                                 {isActive && !desktopCollapsed && (
                                   <span
                                     className="absolute inset-y-2 rounded-full"

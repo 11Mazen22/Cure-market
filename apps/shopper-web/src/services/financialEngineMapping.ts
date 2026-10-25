@@ -174,3 +174,123 @@ export function mapFinancialSummary(raw: unknown): FinancialSummary {
     definitions: (source.definitions ?? {}) as Record<string, string>,
   };
 }
+
+export interface SalesMixProduct {
+  productId: string;
+  name: string;
+  nameAr: string | null;
+  quantity: number;
+  billedRevenue: number;
+  listPrice: number | null;
+  unitCost: number | null;
+  grossProfit: number | null;
+  firstSold: string | null;
+  lastSold: string | null;
+}
+
+export interface SalesMixReport {
+  window: { from: string; to: string; branch: string | null };
+  products: SalesMixProduct[];
+  definitions: Record<string, string>;
+}
+
+export function mapSalesMix(raw: unknown): SalesMixReport {
+  const source = (raw ?? {}) as Record<string, any>;
+  const products = Array.isArray(source.products) ? source.products : [];
+  return {
+    window: {
+      from: String(source.window?.from ?? ""),
+      to: String(source.window?.to ?? ""),
+      branch: source.window?.branch ?? null,
+    },
+    products: products.map((p: any) => ({
+      productId: String(p.productId ?? ""),
+      name: String(p.name ?? ""),
+      nameAr: p.nameAr ? String(p.nameAr) : null,
+      quantity: toNumber(p.quantity),
+      billedRevenue: toNumber(p.billedRevenue),
+      listPrice: toNullableNumber(p.listPrice),
+      unitCost: toNullableNumber(p.unitCost),
+      grossProfit: toNullableNumber(p.grossProfit),
+      firstSold: p.firstSold ? String(p.firstSold) : null,
+      lastSold: p.lastSold ? String(p.lastSold) : null,
+    })),
+    definitions: (source.definitions ?? {}) as Record<string, string>,
+  };
+}
+
+function csvCell(value: unknown): string {
+  if (value === null || value === undefined) return "NOT_AVAILABLE";
+  const str = String(value);
+  if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/**
+ * Builds an audited CSV export of the financial summary, data gaps, and sales mix.
+ * Uncomputed figures remain `NOT_AVAILABLE` — never `0`.
+ */
+export function buildFinancialReportCsv(
+  summary: FinancialSummary,
+  salesMix?: SalesMixReport | null,
+): string {
+  const lines: string[] = [];
+  lines.push("SECTION,KEY,VALUE,DEFINITION_OR_NOTE");
+  lines.push(
+    `window,period,${csvCell(`${summary.window.from}..${summary.window.to}`)},${csvCell(summary.window.branch ?? "ALL_BRANCHES")}`,
+  );
+  lines.push(
+    `revenue,realized_revenue,${csvCell(summary.revenue.realized_revenue)},${csvCell(summary.definitions.realized_revenue ?? "")}`,
+  );
+  lines.push(
+    `revenue,net_revenue,${csvCell(summary.revenue.net_revenue)},${csvCell(summary.definitions.net_revenue ?? "")}`,
+  );
+  lines.push(
+    `revenue,booked_order_value,${csvCell(summary.revenue.booked_order_value)},${csvCell(summary.definitions.booked_order_value ?? "")}`,
+  );
+  lines.push(
+    `revenue,pipeline_value,${csvCell(summary.revenue.pipeline_value)},${csvCell(summary.definitions.pipeline_value ?? "")}`,
+  );
+  lines.push(
+    `revenue,cancelled_value,${csvCell(summary.revenue.cancelled_value)},${csvCell("Excluded from realized revenue")}`,
+  );
+  lines.push(
+    `profit,cogs,${csvCell(summary.profit.cogs)},${csvCell(summary.profit.cogs_available ? "Costed" : "Missing product unit costs")}`,
+  );
+  lines.push(
+    `profit,gross_profit,${csvCell(summary.profit.gross_profit)},${csvCell(summary.definitions.gross_profit ?? "")}`,
+  );
+  lines.push(
+    `profit,operating_expenses,${csvCell(summary.profit.operating_expenses)},${csvCell(summary.profit.expenses_recorded ? "Recorded" : "No expenses recorded")}`,
+  );
+  lines.push(
+    `profit,contribution_after_expenses,${csvCell(summary.profit.contribution_after_expenses)},${csvCell("Gross profit minus operating expenses")}`,
+  );
+
+  for (const gap of summary.data_gaps) {
+    lines.push(
+      `data_gap,${csvCell(gap.code)},${csvCell(gap.severity)},${csvCell(`${gap.message} (${gap.affected_records} records)`)}`,
+    );
+  }
+
+  if (salesMix && salesMix.products.length > 0) {
+    lines.push("");
+    lines.push("SALES_MIX_PRODUCT_ID,NAME,QUANTITY,BILLED_REVENUE,UNIT_COST,GROSS_PROFIT");
+    for (const item of salesMix.products) {
+      lines.push(
+        [
+          csvCell(item.productId),
+          csvCell(item.nameAr || item.name),
+          csvCell(item.quantity),
+          csvCell(item.billedRevenue),
+          csvCell(item.unitCost),
+          csvCell(item.grossProfit),
+        ].join(","),
+      );
+    }
+  }
+
+  return lines.join("\n");
+}

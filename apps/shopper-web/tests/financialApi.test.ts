@@ -11,7 +11,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { mapFinancialSummary } from "../src/services/financialEngineMapping.ts";
+import {
+  buildFinancialReportCsv,
+  mapFinancialSummary,
+  mapSalesMix,
+} from "../src/services/financialEngineMapping.ts";
 
 const enginePayload = {
   window: { from: "2026-01-01", to: "2026-12-31", branch: null },
@@ -138,4 +142,46 @@ test("an empty or malformed payload degrades safely", () => {
   assert.deepEqual(s.data_gaps, []);
   assert.deepEqual(s.series, []);
   assert.deepEqual(s.orders_by_status, []);
+});
+
+test("mapSalesMix preserves null unitCost and grossProfit when uncosted, and buildFinancialReportCsv exports NOT_AVAILABLE", () => {
+  const mix = mapSalesMix({
+    window: { from: "2026-10-01", to: "2026-10-25", branch: null },
+    products: [
+      {
+        productId: "prod-1",
+        name: "Panadol Extra",
+        nameAr: "بنادول إكسترا",
+        quantity: 3,
+        billedRevenue: 180,
+        listPrice: 60,
+        unitCost: null,
+        grossProfit: null,
+      },
+      {
+        productId: "prod-2",
+        name: "Cataflam 50mg",
+        nameAr: "كتافلام 50 مجم",
+        quantity: 2,
+        billedRevenue: 100,
+        listPrice: 50,
+        unitCost: 35,
+        grossProfit: 30,
+      },
+    ],
+    definitions: { grossProfit: "billedRevenue - quantity * unit_cost" },
+  });
+
+  assert.equal(mix.products.length, 2);
+  assert.equal(mix.products[0].unitCost, null);
+  assert.equal(mix.products[0].grossProfit, null);
+  assert.equal(mix.products[1].unitCost, 35);
+  assert.equal(mix.products[1].grossProfit, 30);
+
+  const summary = mapFinancialSummary(enginePayload);
+  const csv = buildFinancialReportCsv(summary, mix);
+  assert.ok(csv.includes("profit,cogs,NOT_AVAILABLE"));
+  assert.ok(csv.includes("data_gap,no_product_costs,high"));
+  assert.ok(csv.includes("prod-1,بنادول إكسترا,3,180,NOT_AVAILABLE,NOT_AVAILABLE"));
+  assert.ok(csv.includes("prod-2,كتافلام 50 مجم,2,100,35,30"));
 });

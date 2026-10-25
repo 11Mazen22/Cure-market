@@ -24,8 +24,16 @@ export type {
   FinancialSeriesPoint,
   FinancialStatusRow,
   FinancialSummary,
+  SalesMixProduct,
+  SalesMixReport,
 } from "./financialEngineMapping";
-import { mapFinancialSummary } from "./financialEngineMapping";
+import {
+  buildFinancialReportCsv,
+  mapFinancialSummary,
+  mapSalesMix,
+  type SalesMixReport,
+} from "./financialEngineMapping";
+export { buildFinancialReportCsv };
 
 export interface CashShiftEntry {
   id: string;
@@ -112,6 +120,23 @@ export async function getFinancialSummary(params?: {
   });
   if (error) throw new Error(error.message);
   return mapFinancialSummary(data);
+}
+
+export async function getSalesMix(params?: {
+  from?: string;
+  to?: string;
+  branch?: string | null;
+  limit?: number;
+}): Promise<SalesMixReport> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc("get_sales_mix", {
+    p_from: params?.from ?? null,
+    p_to: params?.to ?? null,
+    p_branch: params?.branch ?? null,
+    p_limit: params?.limit ?? 15,
+  });
+  if (error) throw new Error(error.message);
+  return mapSalesMix(data);
 }
 
 export async function getFinancialDataGaps(params?: {

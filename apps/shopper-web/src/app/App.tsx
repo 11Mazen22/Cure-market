@@ -16,6 +16,8 @@ import RouteLoadingSkeleton from "./components/RouteLoadingSkeleton";
 const AdminLayout          = lazy(() => import("./admin/AdminLayout"));
 const DriverApp            = lazy(() => import("./driver/DriverApp"));
 const DashboardOverview    = lazy(() => import("./admin/DashboardOverview"));
+const PosWorkspace         = lazy(() => import("./admin/PosWorkspace"));
+const BarcodeLabelsManager = lazy(() => import("./admin/BarcodeLabelsManager"));
 const FastProductEntry     = lazy(() => import("./admin/FastProductEntry"));
 
 const OrdersManager        = lazy(() => import("./admin/OrdersManager"));
@@ -39,6 +41,7 @@ const BranchesManager      = lazy(() => import("./admin/BranchesManager"));
 const SuspendedPage        = lazy(() => import("./pages/SuspendedPage"));
 const SuspensionLearnMore  = lazy(() => import("./pages/SuspensionLearnMore"));
 const About                = lazy(() => import("./pages/About"));
+const PharmacySolutions    = lazy(() => import("./pages/PharmacySolutions"));
 const Cart                 = lazy(() => import("./pages/Cart"));
 const Categories           = lazy(() => import("./pages/Categories"));
 const CategoryDetails      = lazy(() => import("./pages/CategoryDetails"));
@@ -74,10 +77,6 @@ function withSuspense(element: ReactNode) {
 function CatalogBootstrapOverlay() {
   const { error, refreshCatalog } = useCatalog();
   const { loading: authLoading } = useAuth();
-  // Only block on auth loading (capped at 12 s by AuthContext's emergency timer).
-  // Catalog errors must NOT block the UI — categories always render from
-  // CATEGORY_SEEDS even when Supabase is unreachable, and each page shows its
-  // own inline error / skeleton while products are loading or unavailable.
   const active = authLoading;
   return (
     <AppBootstrapOverlay
@@ -151,10 +150,12 @@ function AppShell() {
             )}
           >
             <Route index element={withSuspense(<DashboardOverview />)} />
+            <Route path="pos"                 element={withSuspense(<PharmacistAndAbove><PosWorkspace /></PharmacistAndAbove>)} />
             <Route path="orders"              element={withSuspense(<ManagerAndAbove><OrdersManager /></ManagerAndAbove>)} />
             <Route path="special-orders"      element={withSuspense(<SpecialOrdersManager />)} />
             <Route path="products/fast-entry" element={withSuspense(<FastProductEntry />)} />
             <Route path="products"            element={withSuspense(<ProductManager />)} />
+            <Route path="labels"              element={withSuspense(<PharmacistAndAbove><BarcodeLabelsManager /></PharmacistAndAbove>)} />
             <Route path="promotions"          element={withSuspense(<ManagerAndAbove><PromotionsManager /></ManagerAndAbove>)} />
             <Route path="operations"          element={<Navigate to="/admin/orders" replace />} />
             <Route path="returns"             element={withSuspense(<PharmacistAndAbove><ReturnsManager /></PharmacistAndAbove>)} />
@@ -182,6 +183,8 @@ function AppShell() {
             <Route path="categories/:id"         element={withSuspense(<CategoryDetails />)} />
             <Route path="offers"                 element={withSuspense(<Offers />)} />
             <Route path="about"                  element={withSuspense(<About />)} />
+            <Route path="solutions"              element={withSuspense(<PharmacySolutions />)} />
+            <Route path="pharmacy-solutions"     element={withSuspense(<PharmacySolutions />)} />
             <Route path="contact"                element={withSuspense(<Contact />)} />
             <Route path="cart"                   element={withSuspense(<Cart />)} />
             <Route path="checkout"               element={withSuspense(<Checkout />)} />
