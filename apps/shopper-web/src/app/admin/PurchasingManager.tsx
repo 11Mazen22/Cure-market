@@ -43,15 +43,13 @@ import {
   AdminFormField,
   AdminPageShell,
   AdminSectionCard,
+  BdiValue,
   type AdminRole,
 } from "./adminShared";
+import { formatEgp, normalizeUserErrorMessage } from "../../lib/adminFormatting";
 
 function fmtMoney(value: number, lang: "ar" | "en"): string {
-  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", {
-    style: "currency",
-    currency: "EGP",
-    maximumFractionDigits: 2,
-  }).format(value);
+  return formatEgp(value, lang);
 }
 
 function today(): string {
@@ -150,7 +148,7 @@ export default function PurchasingManager() {
       if (!invoiceSupplier && s.length > 0) setInvoiceSupplier(s[0].id);
       if (!returnSupplierId && s.length > 0) setReturnSupplierId(s[0].id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(normalizeUserErrorMessage(err, lang).message);
     } finally {
       setLoading(false);
     }
@@ -504,29 +502,37 @@ export default function PurchasingManager() {
         {error && <AdminErrorBanner message={error} />}
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">
               {isAr ? "إجمالي الفواتير المسجلة" : "Total invoiced"}
             </p>
-            <p className="mt-2 text-2xl font-black text-slate-900">{fmtMoney(totals.totalInvoiced, lang)}</p>
+            <BdiValue mono className="mt-2 block text-2xl font-black text-slate-900">
+              {fmtMoney(totals.totalInvoiced, lang)}
+            </BdiValue>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">
               {isAr ? "مستحقات الموردين القائمة" : "Payables outstanding"}
             </p>
-            <p className="mt-2 text-2xl font-black text-amber-600">{fmtMoney(totals.outstanding, lang)}</p>
+            <BdiValue mono className="mt-2 block text-2xl font-black text-amber-600">
+              {fmtMoney(totals.outstanding, lang)}
+            </BdiValue>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">
               {isAr ? "متأخر السداد" : "Overdue payables"}
             </p>
-            <p className="mt-2 text-2xl font-black text-rose-600">{fmtMoney(totals.overdue, lang)}</p>
+            <BdiValue mono className="mt-2 block text-2xl font-black text-rose-600">
+              {fmtMoney(totals.overdue, lang)}
+            </BdiValue>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">
               {isAr ? "عدد الموردين" : "Active suppliers"}
             </p>
-            <p className="mt-2 text-2xl font-black text-teal-700">{suppliers.length}</p>
+            <BdiValue mono className="mt-2 block text-2xl font-black text-teal-700">
+              {suppliers.length}
+            </BdiValue>
           </div>
         </div>
 

@@ -51,10 +51,18 @@ import { Skeleton } from "../components/ui/skeleton";
 import {
   AdminEmptyState,
   AdminErrorBanner,
+  AdminFinancialDataGapsBanner,
   AdminMetricCard,
   AdminSectionCard,
+  BdiValue,
   type AdminRole,
 } from "./adminShared";
+import {
+  formatEgp,
+  formatNumberBidi,
+  isSyntheticQaOrder,
+  normalizeUserErrorMessage,
+} from "../../lib/adminFormatting";
 
 const DashboardTrendChart = lazy(() => import("./DashboardTrendChart"));
 
@@ -67,18 +75,14 @@ const initialOrders = getCachedAdminOrders() ?? [];
 // ─── Format helpers ───────────────────────────────────────────────────────────
 
 function formatCurrency(value: number, lang: Language): string {
-  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", {
-    style: "currency",
-    currency: "EGP",
-    maximumFractionDigits: 0,
-  }).format(value);
+  return formatEgp(value, lang, { maximumFractionDigits: 0 });
 }
 
 function formatCompactNumber(value: number, lang: Language): string {
-  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", {
+  return formatNumberBidi(value, lang, {
     notation: "compact",
     maximumFractionDigits: 1,
-  }).format(value);
+  });
 }
 
 function formatDate(value: string, lang: Language): string {
@@ -138,14 +142,6 @@ function getOrderStatusTone(status: AdminOrder["status"]): string {
   return "border-amber-200 bg-amber-50 text-amber-700";
 }
 
-function getOrderStatusAccent(status: AdminOrder["status"]): string {
-  if (status === "Delivered") return "#10b981";
-  if (status === "Cancelled") return "#f43f5e";
-  if (status === "Out for Delivery") return "#0ea5e9";
-  if (status === "Processing") return "#8b5cf6";
-  return "#f59e0b";
-}
-
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 const OverviewOrderCard = memo(function OverviewOrderCard({
@@ -157,34 +153,31 @@ const OverviewOrderCard = memo(function OverviewOrderCard({
   lang: Language;
   showTotal: boolean;
 }) {
-  const accent = getOrderStatusAccent(order.status);
   return (
     <div
-      className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5"
-      style={{ boxShadow: "0 1px 3px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.5)" }}
+      className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all hover:border-slate-300 hover:shadow-sm"
     >
-      <div className="h-[3px]" style={{ background: accent }} />
       <div className="p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-slate-900" dir="ltr">
+            <BdiValue mono className="text-sm font-bold text-slate-900">
               #{order.id.slice(-8).toUpperCase()}
-            </p>
-            <p className="mt-1 line-clamp-1 text-sm font-semibold text-slate-600">
+            </BdiValue>
+            <p className="mt-1 line-clamp-1 text-sm font-semibold text-slate-700">
               {order.customerName || (lang === "ar" ? "عميل بدون اسم" : "Unnamed customer")}
             </p>
-            <p className="mt-1 text-xs font-semibold text-slate-500" dir="ltr">
+            <BdiValue mono className="mt-1 block text-xs font-semibold text-slate-500">
               {order.customerPhone}
-            </p>
+            </BdiValue>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wide", getOrderStatusTone(order.status))}>
               {getOrderStatusLabel(order.status, lang)}
             </span>
             {showTotal && (
-              <span className="text-sm font-black text-slate-900">
+              <BdiValue mono className="text-sm font-black text-slate-900">
                 {formatCurrency(order.totalPrice, lang)}
-              </span>
+              </BdiValue>
             )}
           </div>
         </div>
@@ -241,6 +234,7 @@ export default function DashboardOverview() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null);
+  const [hideQaFixtures, setHideQaFixtures] = useState(true);
 
   const loadController = useRef<AbortController | null>(null);
   const latestRequestId = useRef(0);
@@ -286,20 +280,12 @@ export default function DashboardOverview() {
         if (statsRes.status === "fulfilled") {
           setStats(statsRes.value);
         } else {
-          errors.push(
-            statsRes.reason instanceof Error
-              ? statsRes.reason.message
-              : "Unable to load stats.",
-          );
+          errors.push(normalizeUserErrorMessage(statsRes.reason, lang).message);
         }
         if (ordersRes.status === "fulfilled") {
           setOrders(ordersRes.value);
         } else {
-          errors.push(
-            ordersRes.reason instanceof Error
-              ? ordersRes.reason.message
-              : "Unable to load orders.",
-          );
+          errors.push(normalizeUserErrorMessage(ordersRes.reason, lang).message);
         }
         if (staffRes.status === "fulfilled") {
           setStaff(staffRes.value as StaffMember[]);
@@ -355,12 +341,22 @@ export default function DashboardOverview() {
     [lang, stats?.ordersByDay],
   );
 
+  const qaOrderCount = useMemo(
+    () => orders.filter((o) => isSyntheticQaOrder(o)).length,
+    [orders],
+  );
+
+  const operationalOrders = useMemo(
+    () => (hideQaFixtures ? orders.filter((o) => !isSyntheticQaOrder(o)) : orders),
+    [orders, hideQaFixtures],
+  );
+
   const recentOrders = useMemo(
     () =>
-      [...orders]
+      [...operationalOrders]
         .sort((a, b) => b.orderDate.localeCompare(a.orderDate))
         .slice(0, 5),
-    [orders],
+    [operationalOrders],
   );
 
   const activeEmployees = useMemo(
@@ -437,11 +433,11 @@ export default function DashboardOverview() {
     },
     {
       key: "ai",
-      label: lang === "ar" ? "المشغل الذكي (AI)" : "AI Business Operator",
-      note: lang === "ar" ? "تحليل البيانات المحاسبية والمخزنية" : "Audited ERP & financial intelligence",
-      onClick: () => navigate("/admin/ai"),
+      label: lang === "ar" ? "مركز القيادة الذكي (AI)" : "AI Command Center",
+      note: lang === "ar" ? "المشغل الذكي للأعمال وتحليل البيانات المحاسبية" : "Unified AI operator & audited ERP intelligence",
+      onClick: () => navigate("/admin"),
       visible: true,
-      accent: "#0f172a",
+      accent: "#0d9488",
     },
   ].filter((action) => action.visible);
 
@@ -451,17 +447,39 @@ export default function DashboardOverview() {
     <div className="space-y-6">
       {/* Refresh bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs font-semibold text-slate-400">
-          {lastRefreshedAt
-            ? (lang === "ar" ? `آخر تحديث: ${formatDate(lastRefreshedAt, lang)}` : `Last refreshed: ${formatDate(lastRefreshedAt, lang)}`)
-            : (lang === "ar" ? "جارٍ تحميل اللوحة…" : "Loading dashboard…")}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-xs font-semibold text-slate-500">
+            {lastRefreshedAt
+              ? (lang === "ar" ? `آخر تحديث: ${formatDate(lastRefreshedAt, lang)}` : `Last refreshed: ${formatDate(lastRefreshedAt, lang)}`)
+              : (lang === "ar" ? "جارٍ تحميل اللوحة…" : "Loading dashboard…")}
+          </p>
+          {qaOrderCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setHideQaFixtures((prev) => !prev)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition",
+                hideQaFixtures
+                  ? "border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
+                  : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100",
+              )}
+            >
+              {hideQaFixtures
+                ? lang === "ar"
+                  ? `تم عزل ${qaOrderCount} طلب اختباري (QA) — إظهار الكل`
+                  : `${qaOrderCount} QA test fixtures hidden — Show all`
+                : lang === "ar"
+                  ? `معروض حاليًا ${qaOrderCount} طلب اختباري (QA) — إخفاء`
+                  : `Showing ${qaOrderCount} QA test fixtures — Hide`}
+            </button>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => void handleManualRefresh()}
           disabled={refreshing}
           aria-busy={refreshing}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-[1.25rem] border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <ArrowPathIcon className={cn("h-4 w-4 text-teal-600", refreshing && "animate-spin")} />
           {refreshing
@@ -476,7 +494,7 @@ export default function DashboardOverview() {
         eyebrow={lang === "ar" ? "تشغيل سريع" : "Quick actions"}
         title={lang === "ar" ? "اختصارات العمليات" : "Operations shortcuts"}
         description={lang === "ar" ? "انتقل مباشرة إلى أكثر مراكز العمل استخدامًا في الإدارة." : "Jump directly into the highest-traffic admin workspaces."}
-        accent="sky"
+        accent="teal"
       >
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {quickActions.map((action) => (
@@ -484,14 +502,12 @@ export default function DashboardOverview() {
               key={action.key}
               type="button"
               onClick={action.onClick}
-              className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 text-start shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
-              style={{ boxShadow: "0 1px 3px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.5)" }}
+              className="group relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 text-start shadow-xs transition-all hover:border-teal-300 hover:bg-slate-50/50 hover:shadow-sm"
             >
-              <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: action.accent }} />
-              <p className="text-sm font-black text-slate-900">{action.label}</p>
+              <p className="text-sm font-black text-slate-900 group-hover:text-teal-700">{action.label}</p>
               <p className="mt-1 text-xs font-medium text-slate-500">{action.note}</p>
-              <p className="mt-3 text-[11px] font-black uppercase tracking-[0.2em]" style={{ color: action.accent }}>
-                {lang === "ar" ? "فتح" : "Open"}
+              <p className="mt-3 text-[11px] font-black uppercase tracking-wider text-teal-700">
+                {lang === "ar" ? "فتح ←" : "Open →"}
               </p>
             </button>
           ))}
@@ -567,33 +583,13 @@ export default function DashboardOverview() {
         )}
       </section>
 
-      {/* ── Financial data gaps (engine-reported, never hidden) ── */}
+      {/* ── Financial data gaps (engine-reported, localized with action deep-links) ── */}
       {showRevenue && (stats?.dataGaps?.length ?? 0) > 0 && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-sm font-black text-amber-900">
-                {lang === "ar"
-                  ? "نقص في البيانات المحاسبية"
-                  : "Gaps in the accounting data"}
-              </p>
-              <ul className="mt-1.5 space-y-1">
-                {(stats?.dataGaps ?? []).slice(0, 3).map((gap) => (
-                  <li key={gap.code} className="text-[12px] leading-relaxed text-amber-800">
-                    <span className="font-bold">{gap.code}</span> — {gap.message}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate("/admin/finance")}
-              className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-800 transition hover:bg-amber-100"
-            >
-              {lang === "ar" ? "فتح غرفة المالية" : "Open finance cockpit"}
-            </button>
-          </div>
-        </div>
+        <AdminFinancialDataGapsBanner
+          gaps={stats?.dataGaps ?? []}
+          lang={lang}
+          onNavigate={(route) => navigate(route)}
+        />
       )}
 
       {/* ── Trend chart + Catalog health ── */}
@@ -701,17 +697,15 @@ export default function DashboardOverview() {
                     { labelAr: "ملغي",           labelEn: "Cancelled",         status: "Cancelled",         accent: "#f43f5e" },
                   ] as const
                 ).map(({ labelAr, labelEn, status, accent }) => {
-                  const count = orders.filter((o) => o.status === status).length;
+                  const count = operationalOrders.filter((o) => o.status === status).length;
                   return (
                     <div
                       key={status}
-                      className="relative overflow-hidden flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
-                      style={{ boxShadow: "0 1px 3px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.5)" }}
+                      className="relative overflow-hidden flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs"
                     >
-                      <div className="absolute bottom-0 left-0 top-0 w-[3px] rounded-l-2xl" style={{ background: accent }} />
-                      <p className="ps-2 text-sm font-bold text-slate-700">{lang === "ar" ? labelAr : labelEn}</p>
+                      <p className="text-sm font-bold text-slate-700">{lang === "ar" ? labelAr : labelEn}</p>
                       <div className="text-end">
-                        <p className="text-xl font-black" style={{ color: accent }}>{count}</p>
+                        <BdiValue mono className="text-xl font-black" style={{ color: accent }}>{count}</BdiValue>
                         <p className="mt-0.5 text-xs font-semibold text-slate-500">{lang === "ar" ? "طلب" : "orders"}</p>
                       </div>
                     </div>

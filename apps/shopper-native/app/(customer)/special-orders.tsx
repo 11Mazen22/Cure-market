@@ -353,7 +353,7 @@ export default function SpecialOrdersScreen() {
                 >
                   <View style={{ flex: 1 }}>
                     <UIText style={{ fontWeight: "700", color: theme.colors.text.primary, textAlign: TA }}>
-                      {req.medication_name} {req.strength ? `(${req.strength})` : ""} × {req.quantity}
+                      {req.product_name} {req.quantity ? `× ${req.quantity}` : ""}
                     </UIText>
                     <UIText style={{ fontSize: 11, color: theme.colors.text.secondary, textAlign: TA }}>
                       {new Date(req.created_at).toLocaleDateString(isAr ? "ar-EG" : "en-GB")}

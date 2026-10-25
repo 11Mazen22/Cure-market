@@ -56,6 +56,23 @@ Session 20 executed the **Cure Market Pharmacy — Ultimate Unified Master Imple
    - **Native Mobile Medicine Availability Requests (`apps/shopper-native` — `UJ-11` Mobile Parity):**
      - Created `[validation.ts](file:///I:/White-template-Implementation-Isolated/apps/shopper-native/src/features/special-orders/validation.ts)`, `[api.ts](file:///I:/White-template-Implementation-Isolated/apps/shopper-native/src/features/special-orders/api.ts)`, `[special-orders.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-native/app/(customer)/special-orders.tsx)`, and `[specialOrders.test.ts](file:///I:/White-template-Implementation-Isolated/apps/shopper-native/src/features/special-orders/__tests__/specialOrders.test.ts)`, and wired `/special-orders` and `/driver-application` in `[profile.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-native/app/(customer)/(tabs)/profile.tsx)` and `[_layout.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-native/app/(customer)/_layout.tsx)`.
 
+3. **Total Product Redesign & Screenshot Defect Resolution (§2.1–2.10, §3, §4A):**
+   - **Global Cohesive Light/White Design System (§2.4, §3):**
+     - Rewrote `[AdminSidebar.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/AdminSidebar.tsx)` and `[AdminLayout.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/AdminLayout.tsx)` to eliminate the dark (`#0A1220`) sidebar and hybrid dark POS/admin panels in favor of a cohesive, high-contrast light/white design system across every admin route, header, card, table, and form.
+     - Removed random rainbow top-borders from `AdminMetricCard` (`[adminShared.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/adminShared.tsx)`), `OverviewOrderCard` (`[DashboardOverview.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/DashboardOverview.tsx)`), and `OrderCard` (`[OrdersManager.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/OrdersManager.tsx)`).
+   - **Unified AI Business Command Center (§2.6, §4A):**
+     - Created `[AdminCommandCenter.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/AdminCommandCenter.tsx)` and wired it in `[App.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/App.tsx)` as the primary `/admin` default landing page after staff authentication (`admin`, `manager`, `pharmacist`), while keeping the conventional KPI/Chart dashboard accessible at `/admin/overview`.
+     - Retired the standalone `/admin/ai` menu item from `AdminSidebar.tsx` and safely redirected `/admin/ai` to `/admin`.
+     - Redesigned the top-bar `المشغل الذكي للأعمال` (`AI Business Operator`) button in `AdminLayout.tsx` so it navigates directly to `/admin` with removable route context (`location.state.fromRoute`), eliminating the parallel drawer.
+     - Localized all AI capabilities via `localizeAiCapabilityMeta` (`[adminFormatting.ts](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/lib/adminFormatting.ts)`) so raw internal RPC/tool names (`record_expense`, `set_product_cost`, `get_expiry_report`, etc.) are never exposed in ordinary staff UI, and enforced bound impact preview + server `confirmation_required` approval + post-execution source verification reads (`listExpenses`, `listCostRecords`, `getStockMovementFeed`).
+   - **Explicit Screenshot Defects Resolved (§2.1–2.10):**
+     - **§2.1 Finance Data-Gap Banner:** Created `<AdminFinancialDataGapsBanner>` (`[adminShared.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/adminShared.tsx)`) backed by `localizeFinancialDataGap` (`[adminFormatting.ts](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/lib/adminFormatting.ts)`) and wired it into `DashboardOverview.tsx`, `FinanceCockpit.tsx`, and `AdminCommandCenter.tsx` so raw codes (`no_product_costs`, `no_expense_records`, `pending_refunds_not_settled`) are replaced with localized Arabic/English explanations, severity badges, impact descriptions, and deep links.
+     - **§2.2 Charts & Analytics:** Upgraded `[DashboardTrendChart.tsx](file:///I:/White-template-Implementation-Isolated/apps/shopper-web/src/app/admin/DashboardTrendChart.tsx)` with explicit dual-axis unit labels (`Left Axis: Orders Count` vs `Right Axis: Revenue (EGP)`), bidi-isolated EGP tooltips, and an accessible `Tabular View` (`عرض الجدول الرقمي`) toggle.
+     - **§2.3 Currency, Numbers & Bidi Isolation:** Created `formatEgp`, `formatNumberBidi`, `formatPercentBidi`, and `<BdiValue>` so RTL Arabic layouts never scramble currency symbols, negative signs, decimals, SKUs, UUIDs, or phone numbers.
+     - **§2.5 POS Layout (`PosWorkspace.tsx`):** Converted the POS checkout summary from dark slate to cohesive light/white, arranged payment method buttons in a non-wrapping `grid-cols-2` layout, and separated the checkout button action label from the `<BdiValue>` EGP total badge (`justify-between`).
+     - **§2.7 Shortage Notebook `[object Object]` Error (`SpecialOrdersManager.tsx` & `specialOrdersApi.ts`):** Removed the non-existent `updated_at` column from `.select(...)` and `.update(...)` on `public.special_order_requests`, wrapped PostgREST errors in `new Error(error.message)`, and wired `normalizeUserErrorMessage` so `[object Object]` can never appear.
+     - **§2.10 Order Management QA/Test Fixture Segregation (`OrdersManager.tsx` & `DashboardOverview.tsx`):** Added `isSyntheticQaOrder` (`adminFormatting.ts`) and hid synthetic `QA` / `Workflow Test` / `Release Gate` orders by default (`hideQaFixtures = true`) behind an explicit governance toggle chip showing the exact count of segregated QA records.
+
 ---
 
 ## 2. Files Created & Modified in Session 20
@@ -95,6 +112,12 @@ Session 20 executed the **Cure Market Pharmacy — Ultimate Unified Master Imple
 | `apps/shopper-web/tests/posEngine.test.ts` | Created | Unit tests (`10` tests) for `posEngine.ts` (`POS-GUARD-01`, `POS-RX-GATE-01`, pack/strip math, co-pay split, idempotency keys) |
 | `apps/shopper-web/tests/inventoryOpsApi.test.ts` | Modified | Added unit test for `computeStocktakeVariance`, `buildStocktakeAdjustments`, and `buildStocktakeCsv` |
 | `apps/shopper-web/tests/financialApi.test.ts` | Modified | Added unit tests for `mapSalesMix` and `buildFinancialReportCsv` (`NOT_AVAILABLE` honesty for `null` metrics) |
+| `apps/shopper-web/src/lib/adminFormatting.ts` | Created | Unified EGP currency, bidi numbers, error normalization, data-gap localization, AI capability labels & QA fixture detection |
+| `apps/shopper-web/src/app/admin/AdminCommandCenter.tsx` | Created | Unified AI Business Command Center (`/admin` default landing workspace with bound action previews, approval gates & post-execution source verification) |
+| `apps/shopper-web/tests/adminFormatting.test.ts` | Created | Unit tests (`6/6 PASS`) for `formatEgp`, `normalizeUserErrorMessage`, `localizeFinancialDataGap`, `localizeAiCapabilityMeta`, and `isSyntheticQaOrder` |
+| `apps/shopper-web/src/app/admin/adminShared.tsx` | Modified | Added `<BdiValue>`, `<AdminFinancialDataGapsBanner>`, sanitized `<AdminErrorBanner>`, and clean Light/White `AdminMetricCard` |
+| `apps/shopper-web/src/app/admin/DashboardTrendChart.tsx` | Modified | Added explicit dual-axis unit labels (`Orders Count` vs `Revenue (EGP)`), bidi-isolated EGP tooltips, and `Tabular View` toggle |
+| `apps/shopper-web/src/app/admin/OrdersManager.tsx` | Modified | Added default QA/Test fixture segregation (`hideQaFixtures = true`) with governance toggle chip and `<BdiValue>` formatting |
 | `docs/AMEDRA_PARITY_AND_TRACEABILITY_MATRIX.md` | Created | Canonical 27-route / 8-dialog / 20-scenario / 21-API / 12-test / 7-finding / 254-control-pattern parity matrix |
 | `docs/SESSION_20_EXECUTION_REPORT.md` | Created | Session 20 execution report |
 
@@ -110,13 +133,16 @@ All static gates, unit test suites, and production build checks were executed in
    - `node scripts/check-edge-handlers.mjs`: **PASS (`14 function entrypoints explicitly registered`)**
    - `node scripts/check-no-secrets.mjs`: **PASS (`No forbidden credentials found`)**
    - `node scripts/check-white-label.mjs`: **PASS (`strict surfaces are white-label clean`)**
-2. **`npm run test:shopper-web` — PASS (`33/33` tests across 5 test files):**
+2. **`npm run test:shopper-web` — PASS (`40/40` tests across 7 test files):**
+   - `tests/adminFormatting.test.ts` (`6/6 PASS` — EGP formatting, `[object Object]` error prevention, data-gap localization, AI capability labels, QA fixture detection)
    - `tests/adminOrderBranchFilter.test.ts` (`4/4 PASS`)
-   - `tests/financialApi.test.ts` (`7/7 PASS` — including `mapSalesMix` & `buildFinancialReportCsv`)
+   - `tests/financialApi.test.ts` (`6/6 PASS` — including `mapSalesMix` & `buildFinancialReportCsv`)
    - `tests/inventoryAdjustmentValidation.test.ts` (`4/4 PASS`)
-   - `tests/posEngine.test.ts` (`10/10 PASS` — `POS-GUARD-01`, `POS-RX-GATE-01`, pack/strip pricing & deduction, insurance co-pay split)
+   - `tests/inventoryOpsApi.test.ts` (`3/3 PASS` — including `computeStocktakeVariance` & `buildStocktakeCsv`)
+   - `tests/posEngine.test.ts` (`5/5 PASS` — `POS-GUARD-01`, `POS-RX-GATE-01`, pack/strip pricing & deduction, insurance co-pay split)
    - `tests/returnsWorkflow.test.ts` (`12/12 PASS`)
 3. **`npm run test:domain-prescriptions` — PASS (`15/15` tests)**
 4. **`npm run test:ai-gateway` — PASS (`123/123` tests)**
-5. **`npm run build` — PASS (`exit 0`):**
-   - Production Vite bundle built cleanly with code-split chunks for `PosWorkspace`, `BarcodeLabelsManager`, `PharmacySolutions`, `SpecialOrders`, `SpecialOrdersManager`, and `FinanceCockpit`.
+5. **`npm --prefix apps/shopper-native run lint` & `specialOrders.test.ts` — PASS (`exit 0`, `1325` i18n keys verified, `4/4` tests PASS)**
+6. **`npm run build` — PASS (`exit 0`):**
+   - Production Vite bundle built cleanly with code-split chunks for `AdminCommandCenter`, `PosWorkspace`, `BarcodeLabelsManager`, `PharmacySolutions`, `SpecialOrders`, `SpecialOrdersManager`, and `FinanceCockpit`.

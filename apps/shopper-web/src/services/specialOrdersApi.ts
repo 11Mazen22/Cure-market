@@ -154,12 +154,12 @@ export async function submitSpecialOrder(payload: SpecialOrderPayload) {
       status: "submitted",
     })
     .select(
-      "id, created_at, updated_at, product_name, notes, quantity, requester_name, requester_phone, requester_email, status, user_id",
+      "id, created_at, product_name, notes, quantity, requester_name, requester_phone, requester_email, status, user_id",
     )
     .single();
 
   if (error) {
-    throw error;
+    throw new Error(error.message || "Failed to submit special order request.");
   }
 
   return normalizeRequest(data);
@@ -170,12 +170,12 @@ export async function fetchSpecialOrderRequests() {
   const { data, error } = await supabase
     .from(SPECIAL_ORDER_TABLE)
     .select(
-      "id, created_at, updated_at, product_name, notes, quantity, requester_name, requester_phone, requester_email, status, user_id",
+      "id, created_at, product_name, notes, quantity, requester_name, requester_phone, requester_email, status, user_id",
     )
     .order("created_at", { ascending: false });
 
   if (error) {
-    throw error;
+    throw new Error(error.message || "Failed to fetch special order requests.");
   }
 
   return (data ?? []).map(normalizeRequest);
@@ -188,14 +188,14 @@ export async function fetchMySpecialOrderRequests(userId: string): Promise<Speci
   const { data, error } = await supabase
     .from(SPECIAL_ORDER_TABLE)
     .select(
-      "id, created_at, updated_at, product_name, notes, quantity, requester_name, requester_phone, requester_email, status, user_id",
+      "id, created_at, product_name, notes, quantity, requester_name, requester_phone, requester_email, status, user_id",
     )
     .eq("user_id", trimmed)
     .order("created_at", { ascending: false })
     .limit(50);
 
   if (error) {
-    throw error;
+    throw new Error(error.message || "Failed to fetch user special order requests.");
   }
 
   return (data ?? []).map(normalizeRequest);
@@ -210,16 +210,15 @@ export async function updateSpecialOrderStatus(
     .from(SPECIAL_ORDER_TABLE)
     .update({
       status,
-      updated_at: new Date().toISOString(),
     })
     .eq("id", requestId)
     .select(
-      "id, created_at, updated_at, product_name, notes, quantity, requester_name, requester_phone, requester_email, status, user_id",
+      "id, created_at, product_name, notes, quantity, requester_name, requester_phone, requester_email, status, user_id",
     )
     .single();
 
   if (error) {
-    throw error;
+    throw new Error(error.message || "Failed to update special order status.");
   }
 
   return normalizeRequest(data);

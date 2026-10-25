@@ -14,6 +14,7 @@ import TopProgressBar from "./components/TopProgressBar";
 import RouteLoadingSkeleton from "./components/RouteLoadingSkeleton";
 
 const AdminLayout          = lazy(() => import("./admin/AdminLayout"));
+const AdminCommandCenter   = lazy(() => import("./admin/AdminCommandCenter"));
 const DriverApp            = lazy(() => import("./driver/DriverApp"));
 const DashboardOverview    = lazy(() => import("./admin/DashboardOverview"));
 const PosWorkspace         = lazy(() => import("./admin/PosWorkspace"));
@@ -30,7 +31,6 @@ const SpecialOrdersManager = lazy(() => import("./admin/SpecialOrdersManager"));
 const StaffManager         = lazy(() => import("./admin/StaffManager"));
 const UsersManager         = lazy(() => import("./admin/UsersManager"));
 const NotificationsManager = lazy(() => import("./admin/NotificationsManager"));
-const AiOperationsPage     = lazy(() => import("./admin/AiOperationsPage"));
 const FinanceCockpit       = lazy(() => import("./admin/FinanceCockpit"));
 const PurchasingManager    = lazy(() => import("./admin/PurchasingManager"));
 const InsuranceManager     = lazy(() => import("./admin/InsuranceManager"));
@@ -149,7 +149,8 @@ function AppShell() {
               </ProtectedRoute>,
             )}
           >
-            <Route index element={withSuspense(<DashboardOverview />)} />
+            <Route index element={withSuspense(<AdminCommandCenter />)} />
+            <Route path="overview"            element={withSuspense(<DashboardOverview />)} />
             <Route path="pos"                 element={withSuspense(<PharmacistAndAbove><PosWorkspace /></PharmacistAndAbove>)} />
             <Route path="orders"              element={withSuspense(<ManagerAndAbove><OrdersManager /></ManagerAndAbove>)} />
             <Route path="special-orders"      element={withSuspense(<SpecialOrdersManager />)} />
@@ -165,12 +166,13 @@ function AppShell() {
             <Route path="branches"            element={withSuspense(<AdminOnly><BranchesManager /></AdminOnly>)} />
             <Route path="users"               element={withSuspense(<AdminOnly><UsersManager /></AdminOnly>)} />
             <Route path="notifications"       element={withSuspense(<NotificationsManager />)} />
-            <Route path="ai"                  element={withSuspense(<ManagerAndAbove><AiOperationsPage /></ManagerAndAbove>)} />
+            <Route path="ai"                  element={<Navigate to="/admin" replace />} />
             <Route path="finance"             element={withSuspense(<ManagerAndAbove><FinanceCockpit /></ManagerAndAbove>)} />
             <Route path="purchasing"          element={withSuspense(<ManagerAndAbove><PurchasingManager /></ManagerAndAbove>)} />
             <Route path="insurance"           element={withSuspense(<ManagerAndAbove><InsuranceManager /></ManagerAndAbove>)} />
             <Route path="inventory-batches"   element={withSuspense(<PharmacistAndAbove><BatchInventoryManager /></PharmacistAndAbove>)} />
             <Route path="inventory-adjustments" element={withSuspense(<PharmacistAndAbove><InventoryAdjustments /></PharmacistAndAbove>)} />
+            <Route path="inventory"           element={<Navigate to="/admin/inventory-adjustments" replace />} />
             <Route path="*"                   element={<Navigate to="/admin" replace />} />
           </Route>
 

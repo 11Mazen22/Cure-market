@@ -28,6 +28,7 @@ import { useCatalog } from "../../contexts/CatalogContext";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { getMerchantBrandName } from "../../config/merchantConfig";
 import { normalizeEgyptianPhone } from "../config";
+import { normalizeUserErrorMessage } from "../../lib/adminFormatting";
 import {
   fetchSpecialOrderRequests,
   submitSpecialOrder,
@@ -224,17 +225,18 @@ export default function SpecialOrdersManager() {
         setRequests(rows.map(mapFromServiceRecord));
       } catch (err) {
         if (requestId !== latestRequestIdRef.current) return;
-        const message = err instanceof Error ? err.message : String(err);
-        if (message.includes("Could not find the table") || message.includes("relation")) {
+        const normalized = normalizeUserErrorMessage(
+          err,
+          lang,
+          "تعذر تحميل دفتر النواقص حالياً. يرجى تحديث الصفحة.",
+          "Unable to load shortage notebook right now. Please refresh.",
+        );
+        if (normalized.isSchemaError) {
           tableMissingRef.current = true;
           setTableMissing(true);
           setRequests([]);
         } else {
-          setError(
-            lang === "ar"
-              ? `تعذر تحميل دفتر النواقص: ${message}`
-              : `Unable to load shortage notebook: ${message}`,
-          );
+          setError(normalized.message);
         }
       } finally {
         if (requestId === latestRequestIdRef.current) {
@@ -288,7 +290,7 @@ export default function SpecialOrdersManager() {
           : `Request status updated to: ${getStatusLabel(nextStatus, "en")}`,
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update status");
+      toast.error(normalizeUserErrorMessage(err, lang).message);
     } finally {
       setUpdatingId(null);
     }
@@ -334,7 +336,7 @@ export default function SpecialOrdersManager() {
           : "Shortage request recorded in notebook.",
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not record shortage request");
+      toast.error(normalizeUserErrorMessage(err, lang).message);
     } finally {
       setQuickSubmitting(false);
     }

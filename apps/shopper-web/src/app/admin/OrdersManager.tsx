@@ -1,4 +1,4 @@
-﻿/**
+/**
  * OrdersManager.tsx
  * Macro-level order operations list for admin and manager roles.
  */
@@ -73,9 +73,15 @@ import {
   AdminTabBar,
   AdminTableSkeleton,
   AdminUnauthorized,
+  BdiValue,
   type AdminRole,
   useDebouncedValue,
 } from "./adminShared";
+import {
+  formatEgp,
+  isSyntheticQaOrder,
+  normalizeUserErrorMessage,
+} from "../../lib/adminFormatting";
 import {
   formatDate,
   formatDateOnly,
@@ -287,11 +293,7 @@ function getStatusDot(status: OrderStatus): string {
 }
 
 function formatCurrency(value: number, lang: Language): string {
-  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", {
-    style: "currency",
-    currency: "EGP",
-    maximumFractionDigits: 0,
-  }).format(value);
+  return formatEgp(value, lang, { maximumFractionDigits: 0 });
 }
 
 function allowedStageActions(order: WorkflowOrder, role: AdminRole): AdminStageAction[] {
@@ -461,14 +463,6 @@ const DispatchBadge = memo(function DispatchBadge({ order, lang }: { order: Work
   return null;
 });
 
-function getStatusAccentColor(status: OrderStatus): string {
-  if (status === "Delivered") return "#10b981";
-  if (status === "Cancelled") return "#f43f5e";
-  if (status === "Out for Delivery") return "#0ea5e9";
-  if (status === "Processing") return "#8b5cf6";
-  return "#f59e0b";
-}
-
 const OrderCard = memo(function OrderCard({
   order,
   lang,
@@ -482,20 +476,17 @@ const OrderCard = memo(function OrderCard({
   onStatusChange: (order: WorkflowOrder, next: AdminStageAction) => void;
   onOpenDetail: (order: WorkflowOrder) => void;
 }) {
-  const accent = getStatusAccentColor(order.status);
   return (
     <article
-      className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5"
-      style={{ boxShadow: "0 1px 3px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.5)" }}
+      className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all hover:border-slate-300 hover:shadow-sm"
     >
-      {/* Status accent top bar */}
-      <div className="h-[3px]" style={{ background: accent }} />
-
       <div className="p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">{lang === "ar" ? "رقم الطلب" : "Order ID"}</p>
-            <p className="mt-1 truncate text-sm font-bold text-slate-900" dir="ltr">#{order.id.slice(-8).toUpperCase()}</p>
+            <BdiValue mono className="mt-1 block truncate text-sm font-bold text-slate-900">
+              #{order.id.slice(-8).toUpperCase()}
+            </BdiValue>
           </div>
           <span className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold", getStatusClasses(order.status))}>
             <span className={cn("h-1.5 w-1.5 rounded-full", getStatusDot(order.status))} />
@@ -505,13 +496,17 @@ const OrderCard = memo(function OrderCard({
 
         <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-3">
           <p className="text-sm font-bold text-slate-900">{order.customerName || (lang === "ar" ? "عميل" : "Customer")}</p>
-          <p className="mt-0.5 text-xs font-semibold text-slate-500" dir="ltr">{order.customerPhone}</p>
+          <BdiValue mono className="mt-0.5 block text-xs font-semibold text-slate-500">
+            {order.customerPhone}
+          </BdiValue>
           {order.customerAddress && <p className="mt-1 line-clamp-2 text-xs font-semibold text-slate-500">{order.customerAddress}</p>}
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-lg font-black text-slate-950">{formatCurrency(order.totalPrice, lang)}</p>
+            <BdiValue mono className="text-lg font-black text-slate-950">
+              {formatCurrency(order.totalPrice, lang)}
+            </BdiValue>
             <p className="mt-0.5 text-xs font-semibold text-slate-500">{formatDate(order.orderDate, lang)}</p>
             <div className="mt-1.5">
               <DispatchBadge order={order} lang={lang} />
@@ -896,6 +891,7 @@ export default function OrdersManager() {
   const [dateTo, setDateTo] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
+  const [hideQaFixtures, setHideQaFixtures] = useState(true);
   const [pendingById, setPendingById] = useState<Record<string, true>>({});
   const [rankedDrivers, setRankedDrivers] = useState<RankedDriverCandidate[]>([]);
   const [rankingLoading, setRankingLoading] = useState(false);
@@ -964,7 +960,7 @@ export default function OrdersManager() {
       });
     } catch (loadError) {
       if (controller.signal.aborted || requestId !== latestRequestIdRef.current) return;
-      setError(loadError instanceof Error ? loadError.message : "Failed to load orders.");
+      setError(normalizeUserErrorMessage(loadError, lang).message);
       setLoading(false);
       setRefreshing(false);
     } finally {
@@ -1251,9 +1247,19 @@ export default function OrdersManager() {
     }
   }, [detailOrder, lang, loadOrders, pendingById, setRowPending, user?.id]);
 
+  const qaFixtureCount = useMemo(
+    () => orders.filter((order) => isSyntheticQaOrder(order)).length,
+    [orders],
+  );
+
+  const visibleBaseOrders = useMemo(
+    () => (hideQaFixtures ? orders.filter((order) => !isSyntheticQaOrder(order)) : orders),
+    [orders, hideQaFixtures],
+  );
+
   const filteredOrders = useMemo(() => {
     const query = debouncedSearch.trim().toLowerCase();
-    return orders.filter((order) => {
+    return visibleBaseOrders.filter((order) => {
       const tabMatches = activeTab === "all" || getWorkflowStage(order) === activeTab;
 
       if (!tabMatches) return false;
@@ -1275,15 +1281,15 @@ export default function OrdersManager() {
         .toLowerCase()
         .includes(query);
     });
-  }, [activeTab, dateFrom, datePreset, dateTo, debouncedSearch, hasInvalidCustomRange, orders, statusFilter, branchFilter]);
+  }, [activeTab, dateFrom, datePreset, dateTo, debouncedSearch, hasInvalidCustomRange, visibleBaseOrders, statusFilter, branchFilter]);
 
   const summary = useMemo(() => {
     const counts = Object.fromEntries(([
       "new", "verification", "payment", "preparation", "ready", "assignment",
       "accepted", "out", "delivered", "cancelled", "archived",
-    ] as WorkflowStage[]).map((stage) => [stage, orders.filter((order) => getWorkflowStage(order) === stage).length])) as Record<WorkflowStage, number>;
-    return { total: orders.length, ...counts };
-  }, [orders]);
+    ] as WorkflowStage[]).map((stage) => [stage, visibleBaseOrders.filter((order) => getWorkflowStage(order) === stage).length])) as Record<WorkflowStage, number>;
+    return { total: visibleBaseOrders.length, ...counts };
+  }, [visibleBaseOrders]);
 
   const tabs = useMemo(() => ([
     { key: "all", label: lang === "ar" ? "الكل" : "All", count: summary.total },
@@ -1426,12 +1432,32 @@ export default function OrdersManager() {
         description={lang === "ar" ? "مصدر واحد للحالة والدفع والتجهيز والتعيين والتسليم، مع إجراءات آمنة وتحديثات متفائلة قابلة للتراجع." : "One source of truth for verification, payment, preparation, dispatch, and delivery with safe, reversible optimistic updates."}
         bodyClassName="space-y-5 px-0 py-0"
         actions={(
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {qaFixtureCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setHideQaFixtures((prev) => !prev)}
+                className={cn(
+                  "inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition-colors",
+                  hideQaFixtures
+                    ? "border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100"
+                    : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100",
+                )}
+              >
+                {hideQaFixtures
+                  ? lang === "ar"
+                    ? `تم عزل ${qaFixtureCount} طلب اختباري (QA) — إظهار الكل`
+                    : `${qaFixtureCount} QA test fixtures hidden — Show all`
+                  : lang === "ar"
+                    ? `معروض حاليًا ${qaFixtureCount} طلب اختباري (QA) — إخفاء`
+                    : `Showing ${qaFixtureCount} QA test fixtures — Hide`}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowFilters((current) => !current)}
               className={cn(
-                "inline-flex h-11 items-center justify-center gap-2 rounded-[1.2rem] border px-4 text-sm font-bold transition-colors",
+                "inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-bold transition-colors",
                 showFilters ? "border-teal-200 bg-teal-50 text-teal-700" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
               )}
             >
@@ -1445,7 +1471,7 @@ export default function OrdersManager() {
               type="button"
               onClick={() => void loadOrders(true)}
               disabled={refreshing}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-[1.2rem] border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
             >
               <ArrowPathIcon className={cn("h-4 w-4", refreshing && "animate-spin")} />
               {lang === "ar" ? "تحديث" : "Refresh"}

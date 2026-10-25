@@ -66,7 +66,9 @@ import {
   AdminMetricCard,
   AdminSectionCard,
   AdminUnauthorized,
+  BdiValue,
 } from "./adminShared";
+import { formatEgp, normalizeUserErrorMessage } from "../../lib/adminFormatting";
 import { cn } from "../components/UI";
 
 const HELD_SALES_STORAGE_KEY = "curemarket_pos_held_sales_v1";
@@ -545,7 +547,7 @@ export default function PosWorkspace() {
           : `POS sale (${saleRef}) recorded and stock updated successfully.`,
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to complete POS sale";
+      const msg = normalizeUserErrorMessage(err, lang).message;
       setGuardBanner(msg);
       toast.error(msg);
     } finally {
@@ -597,15 +599,15 @@ export default function PosWorkspace() {
         />
         <AdminMetricCard
           label={lang === "ar" ? "صافي الفاتورة المستحق" : "Net payable total"}
-          value={`${formatMoney(totals.patientCoPayAmount, lang)} ${lang === "ar" ? "ج.م" : "EGP"}`}
+          value={formatEgp(totals.patientCoPayAmount, lang)}
           note={
             insurance.enabled && totals.insuranceClaimAmount > 0
               ? lang === "ar"
-                ? `مطالبة التأمين: ${formatMoney(totals.insuranceClaimAmount, lang)} ج.م`
-                : `Insurance claim: EGP ${formatMoney(totals.insuranceClaimAmount, lang)}`
+                ? `مطالبة التأمين: ${formatEgp(totals.insuranceClaimAmount, lang)}`
+                : `Insurance claim: ${formatEgp(totals.insuranceClaimAmount, lang)}`
               : lang === "ar"
-                ? `إجمالي قبل الخصم: ${formatMoney(totals.subtotal, lang)} ج.م`
-                : `Subtotal before discount: EGP ${formatMoney(totals.subtotal, lang)}`
+                ? `إجمالي قبل الخصم: ${formatEgp(totals.subtotal, lang)}`
+                : `Subtotal before discount: ${formatEgp(totals.subtotal, lang)}`
           }
           icon={CalculatorIcon}
           tone="sky"
@@ -1085,17 +1087,17 @@ export default function PosWorkspace() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600">
+                  <label className="mb-1.5 block text-xs font-bold text-slate-600">
                     {lang === "ar" ? "طريقة التحصيل" : "Payment Method"}
                   </label>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-2">
                     {(
                       [
-                        { id: "cash", ar: "نقدي (Cash)", en: "Cash" },
-                        { id: "card", ar: "بطاقة (Card)", en: "Card" },
-                        { id: "instapay", ar: "إنستا باي", en: "InstaPay" },
-                        { id: "vodafone", ar: "فودافون كاش", en: "Vodafone" },
-                        { id: "insurance", ar: "تأمين طبي", en: "Insurance" },
+                        { id: "cash", ar: "نقدي (Cash)", en: "Cash", span: false },
+                        { id: "card", ar: "بطاقة بنكية (Card)", en: "Bank Card", span: false },
+                        { id: "instapay", ar: "إنستا باي (InstaPay)", en: "InstaPay", span: false },
+                        { id: "vodafone", ar: "فودافون كاش", en: "Vodafone Cash", span: false },
+                        { id: "insurance", ar: "تأمين طبي مشترك (Co-Pay)", en: "Medical Insurance (Co-Pay)", span: true },
                       ] as const
                     ).map((m) => (
                       <button
@@ -1106,10 +1108,11 @@ export default function PosWorkspace() {
                           if (m.id === "insurance") setInsuranceEnabled(true);
                         }}
                         className={cn(
-                          "h-9 rounded-xl border px-2.5 text-xs font-black transition-colors",
+                          "flex h-10 items-center justify-center rounded-xl border px-3 text-xs font-black whitespace-nowrap transition-colors",
+                          m.span && "col-span-2",
                           paymentMethod === m.id
-                            ? "border-teal-700 bg-teal-700 text-white"
-                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                            ? "border-teal-700 bg-teal-700 text-white shadow-xs"
+                            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50",
                         )}
                       >
                         {lang === "ar" ? m.ar : m.en}
@@ -1175,37 +1178,39 @@ export default function PosWorkspace() {
                 />
               </div>
 
-              {/* Financial totals box & Checkout CTA */}
-              <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-900 p-5 text-white">
+              {/* Financial totals box & Checkout CTA (Cohesive Light/White surface + separated BdiValue amount) */}
+              <div className="flex flex-col justify-between rounded-2xl border border-teal-200/90 bg-teal-50/40 p-5 text-slate-900">
                 <div className="space-y-2.5 text-sm">
-                  <div className="flex items-center justify-between text-slate-300">
-                    <span>{lang === "ar" ? "الإجمالي الفرعي:" : "Subtotal:"}</span>
-                    <span dir="ltr" className="font-bold">
-                      EGP {formatMoney(totals.subtotal, "en")}
-                    </span>
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span className="font-semibold">{lang === "ar" ? "الإجمالي الفرعي:" : "Subtotal:"}</span>
+                    <BdiValue mono className="font-bold text-slate-900">
+                      {formatEgp(totals.subtotal, lang)}
+                    </BdiValue>
                   </div>
-                  <div className="flex items-center justify-between text-amber-300">
-                    <span>{lang === "ar" ? "الخصم:" : "Discount:"}</span>
-                    <span dir="ltr" className="font-bold">
-                      - EGP {formatMoney(totals.discountAmount, "en")}
-                    </span>
+                  <div className="flex items-center justify-between text-amber-800">
+                    <span className="font-semibold">{lang === "ar" ? "الخصم:" : "Discount:"}</span>
+                    <BdiValue mono className="font-bold">
+                      - {formatEgp(totals.discountAmount, lang)}
+                    </BdiValue>
                   </div>
-                  <div className="flex items-center justify-between border-t border-slate-700 pt-2 text-base font-black">
+                  <div className="flex items-center justify-between border-t border-teal-200/80 pt-2.5 text-base font-black text-slate-900">
                     <span>{lang === "ar" ? "صافي الفاتورة:" : "Net Total:"}</span>
-                    <span dir="ltr">EGP {formatMoney(totals.netTotal, "en")}</span>
+                    <BdiValue mono className="text-teal-900">
+                      {formatEgp(totals.netTotal, lang)}
+                    </BdiValue>
                   </div>
 
                   {insurance.enabled && (
-                    <>
-                      <div className="flex items-center justify-between text-xs font-bold text-sky-300">
-                        <span>{lang === "ar" ? "تحمل شركة التأمين:" : "Insurance Claim:"}</span>
-                        <span dir="ltr">EGP {formatMoney(totals.insuranceClaimAmount, "en")}</span>
+                    <div className="mt-2 space-y-1.5 rounded-xl border border-teal-200/70 bg-white/90 p-3">
+                      <div className="flex items-center justify-between text-xs font-bold text-sky-800">
+                        <span>{lang === "ar" ? "مطالبة شركة التأمين:" : "Insurance Claim:"}</span>
+                        <BdiValue mono>{formatEgp(totals.insuranceClaimAmount, lang)}</BdiValue>
                       </div>
-                      <div className="flex items-center justify-between text-sm font-black text-emerald-300">
+                      <div className="flex items-center justify-between text-sm font-black text-emerald-800">
                         <span>{lang === "ar" ? "تحمل المريض نقداً (Co-Pay):" : "Patient Co-Pay:"}</span>
-                        <span dir="ltr">EGP {formatMoney(totals.patientCoPayAmount, "en")}</span>
+                        <BdiValue mono>{formatEgp(totals.patientCoPayAmount, lang)}</BdiValue>
                       </div>
-                    </>
+                    </div>
                   )}
                 </div>
 
@@ -1213,16 +1218,26 @@ export default function PosWorkspace() {
                   type="button"
                   disabled={submittingSale}
                   onClick={() => void handleCompleteSale()}
-                  className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-500 px-5 text-sm font-black text-slate-950 shadow-lg transition-all hover:bg-teal-400 disabled:opacity-50"
+                  className="mt-5 flex min-h-12 w-full items-center justify-between gap-3 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-black text-white shadow-sm transition-all hover:bg-teal-800 disabled:opacity-50"
                 >
-                  <CreditCardIcon className="h-5 w-5" />
-                  {submittingSale
-                    ? lang === "ar"
-                      ? "جارٍ تسجيل البيع وخصم المخزون..."
-                      : "Recording sale & stock..."
-                    : lang === "ar"
-                      ? `إتمام البيع وتحصيل ${formatMoney(totals.patientCoPayAmount, "en")} ج.م`
-                      : `Complete Sale (Collect EGP ${formatMoney(totals.patientCoPayAmount, "en")})`}
+                  <span className="inline-flex items-center gap-2">
+                    <CreditCardIcon className="h-5 w-5 shrink-0" />
+                    <span>
+                      {submittingSale
+                        ? lang === "ar"
+                          ? "جارٍ تسجيل البيع وخصم المخزون..."
+                          : "Recording sale & stock..."
+                        : lang === "ar"
+                          ? "إتمام البيع وتحصيل المبلغ"
+                          : "Complete Sale & Collect"}
+                    </span>
+                  </span>
+                  <BdiValue
+                    mono
+                    className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-black text-white"
+                  >
+                    {formatEgp(totals.patientCoPayAmount, lang)}
+                  </BdiValue>
                 </button>
               </div>
             </div>

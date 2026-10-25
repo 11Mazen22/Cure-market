@@ -36,16 +36,14 @@ import {
   AdminFormField,
   AdminPageShell,
   AdminSectionCard,
+  BdiValue,
   type AdminRole,
 } from "./adminShared";
+import { formatEgp, normalizeUserErrorMessage } from "../../lib/adminFormatting";
 
 function fmtMoney(value: number | null, lang: "ar" | "en"): string {
   if (value === null) return "—";
-  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", {
-    style: "currency",
-    currency: "EGP",
-    maximumFractionDigits: 2,
-  }).format(value);
+  return formatEgp(value, lang);
 }
 
 const STATUS_TONE: Record<string, string> = {
@@ -112,11 +110,11 @@ export default function InsuranceManager() {
     try {
       setClaims(await listInsuranceClaims());
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(normalizeUserErrorMessage(err, lang).message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     void load();
@@ -353,11 +351,13 @@ export default function InsuranceManager() {
               cls: "text-violet-700",
             },
           ].map((c) => (
-            <div key={c.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div key={c.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
               <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">
                 {c.label}
               </p>
-              <p className={cn("mt-2 text-2xl font-black", c.cls)}>{c.value}</p>
+              <BdiValue mono className={cn("mt-2 block text-2xl font-black", c.cls)}>
+                {c.value}
+              </BdiValue>
             </div>
           ))}
         </div>
@@ -400,19 +400,19 @@ export default function InsuranceManager() {
                         </span>
                       </td>
                       <td className="px-3.5 py-2.5 text-center font-mono text-xs font-bold text-slate-600">
-                        {row.count}
+                        <BdiValue mono>{row.count}</BdiValue>
                       </td>
                       <td className="px-3.5 py-2.5 text-end font-semibold text-slate-700">
-                        {fmtMoney(row.claimed, lang)}
+                        <BdiValue mono>{fmtMoney(row.claimed, lang)}</BdiValue>
                       </td>
                       <td className="px-3.5 py-2.5 text-end font-semibold text-violet-700">
-                        {fmtMoney(row.approved, lang)}
+                        <BdiValue mono>{fmtMoney(row.approved, lang)}</BdiValue>
                       </td>
                       <td className="px-3.5 py-2.5 text-end font-semibold text-emerald-700">
-                        {fmtMoney(row.paid, lang)}
+                        <BdiValue mono>{fmtMoney(row.paid, lang)}</BdiValue>
                       </td>
                       <td className="px-3.5 py-2.5 text-end font-black text-amber-700">
-                        {fmtMoney(row.outstanding, lang)}
+                        <BdiValue mono>{fmtMoney(row.outstanding, lang)}</BdiValue>
                       </td>
                     </tr>
                   ))}

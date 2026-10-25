@@ -14,20 +14,24 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   BanknotesIcon,
   ChartBarIcon,
   ClipboardDocumentCheckIcon,
   ClockIcon,
   CurrencyPoundIcon,
-  ExclamationTriangleIcon,
-  InformationCircleIcon,
   MagnifyingGlassIcon,
   ReceiptPercentIcon,
   ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
 import { toast } from "sonner";
 import { getSupabaseClient } from "../../lib/supabaseClient";
+import {
+  formatEgp,
+  formatNumberBidi,
+  normalizeUserErrorMessage,
+} from "../../lib/adminFormatting";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { useAuth } from "../../contexts/AuthContext";
 import {
@@ -54,10 +58,12 @@ import { cn } from "../components/UI";
 import {
   AdminEmptyState,
   AdminErrorBanner,
+  AdminFinancialDataGapsBanner,
   AdminFormField,
   AdminMetricCard,
   AdminPageShell,
   AdminSectionCard,
+  BdiValue,
 } from "./adminShared";
 
 type RangeKey = "7d" | "30d" | "90d" | "all";
@@ -70,26 +76,12 @@ const RANGES: Array<{ key: RangeKey; days: number | null }> = [
   { key: "all", days: null },
 ];
 
-const GAP_TONE: Record<string, { cls: string; label: string }> = {
-  high:   { cls: "border-rose-200 bg-rose-50 text-rose-700",        label: "High" },
-  medium: { cls: "border-amber-200 bg-amber-50 text-amber-700",     label: "Medium" },
-  low:    { cls: "border-sky-200 bg-sky-50 text-sky-700",           label: "Low" },
-  info:   { cls: "border-slate-200 bg-slate-50 text-slate-600",      label: "Info" },
-};
-
 function fmtMoney(value: number | null, lang: "ar" | "en", opts?: { unavailable?: string }): string {
-  if (value === null || value === undefined) {
-    return opts?.unavailable ?? (lang === "ar" ? "غير متاح" : "Not available");
-  }
-  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", {
-    style: "currency",
-    currency: "EGP",
-    maximumFractionDigits: 2,
-  }).format(value);
+  return formatEgp(value, lang, { unavailableText: opts?.unavailable });
 }
 
 function fmtInt(value: number, lang: "ar" | "en"): string {
-  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG").format(value);
+  return formatNumberBidi(value, lang);
 }
 
 function isoDay(d: Date): string {
@@ -99,6 +91,7 @@ function isoDay(d: Date): string {
 export default function FinanceCockpit() {
   const { lang } = useLanguage();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const isAr = lang === "ar";
 
   const [range, setRange] = useState<RangeKey>("30d");
@@ -160,11 +153,11 @@ export default function FinanceCockpit() {
       setExpenses(e);
       setGaps(s.data_gaps);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(normalizeUserErrorMessage(err, lang).message);
     } finally {
       setLoading(false);
     }
-  }, [windowParams]);
+  }, [windowParams, lang]);
 
   const handleExportCsv = useCallback(() => {
     if (!summary) return;
@@ -451,38 +444,23 @@ export default function FinanceCockpit() {
 
         {error && <AdminErrorBanner message={error} />}
 
-        {/* Data gaps — always visible, never buried */}
+        {/* Data gaps — localized with human-readable titles, impact & action deep-links (§2.1) */}
         {gaps.length > 0 && (
-          <div className="space-y-2">
-            {gaps.map((gap) => {
-              const tone = GAP_TONE[gap.severity] ?? GAP_TONE.info;
-              return (
-                <div key={gap.code} className={cn("flex items-start gap-3 rounded-xl border px-4 py-3", tone.cls)}>
-                  {gap.severity === "info" ? (
-                    <InformationCircleIcon className="mt-0.5 h-4 w-4 shrink-0" />
-                  ) : (
-                    <ExclamationTriangleIcon className="mt-0.5 h-4 w-4 shrink-0" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold">
-                      {gap.code} · {tone.label}
-                      {gap.affected_records > 0 && (
-                        <span className="ms-2 font-semibold opacity-80">
-                          ({fmtInt(gap.affected_records, lang)} {isAr ? "سجل" : "records"})
-                        </span>
-                      )}
-                    </p>
-                    <p className="mt-0.5 text-xs leading-relaxed opacity-90">{gap.message}</p>
-                    {gap.remedy && (
-                      <p className="mt-1 text-[11px] font-semibold opacity-75">
-                        {isAr ? "المعالجة" : "Remedy"}: {gap.remedy}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <AdminFinancialDataGapsBanner
+            gaps={gaps}
+            lang={lang}
+            onNavigate={(route) => {
+              if (route.includes("tab=costs")) {
+                setTab("costs");
+              } else if (route.includes("tab=expenses")) {
+                setTab("expenses");
+              } else if (route.includes("tab=shift")) {
+                setTab("shift");
+              } else {
+                navigate(route);
+              }
+            }}
+          />
         )}
 
         {/* Tabs */}
@@ -647,7 +625,9 @@ export default function FinanceCockpit() {
                 ].map((cell) => (
                   <div key={cell.label} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
                     <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">{cell.label}</p>
-                    <p className={cn("mt-2 text-xl font-black", cell.tone)}>{fmtMoney(cell.value, lang)}</p>
+                    <p className={cn("mt-2 text-xl font-black", cell.tone)}>
+                      <BdiValue mono>{fmtMoney(cell.value, lang)}</BdiValue>
+                    </p>
                     <p className="mt-1 text-[11px] font-medium text-slate-500">{cell.note}</p>
                   </div>
                 ))}
@@ -705,8 +685,12 @@ export default function FinanceCockpit() {
                         {summary.orders_by_status.map((row) => (
                           <tr key={row.status}>
                             <td className="px-3 py-2 font-semibold text-slate-700">{row.status}</td>
-                            <td className="px-3 py-2 text-end text-slate-600">{fmtInt(row.orders, lang)}</td>
-                            <td className="px-3 py-2 text-end font-bold text-slate-900">{fmtMoney(row.value, lang)}</td>
+                            <td className="px-3 py-2 text-end text-slate-600">
+                              <BdiValue mono>{fmtInt(row.orders, lang)}</BdiValue>
+                            </td>
+                            <td className="px-3 py-2 text-end font-bold text-slate-900">
+                              <BdiValue mono>{fmtMoney(row.value, lang)}</BdiValue>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -753,15 +737,17 @@ export default function FinanceCockpit() {
                               <td className="px-3 py-2 font-semibold text-slate-800">
                                 {isAr ? item.nameAr || item.name : item.name || item.nameAr}
                               </td>
-                              <td className="px-3 py-2 text-end text-slate-600">{fmtInt(item.quantity, lang)}</td>
+                              <td className="px-3 py-2 text-end text-slate-600">
+                                <BdiValue mono>{fmtInt(item.quantity, lang)}</BdiValue>
+                              </td>
                               <td className="px-3 py-2 text-end font-bold text-slate-900">
-                                {fmtMoney(item.billedRevenue, lang)}
+                                <BdiValue mono>{fmtMoney(item.billedRevenue, lang)}</BdiValue>
                               </td>
                               <td className="px-3 py-2 text-end text-slate-600">
-                                {fmtMoney(item.unitCost, lang)}
+                                <BdiValue mono>{fmtMoney(item.unitCost, lang)}</BdiValue>
                               </td>
                               <td className="px-3 py-2 text-end font-bold text-teal-800">
-                                {fmtMoney(item.grossProfit, lang)}
+                                <BdiValue mono>{fmtMoney(item.grossProfit, lang)}</BdiValue>
                               </td>
                             </tr>
                           ))}

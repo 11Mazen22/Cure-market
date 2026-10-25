@@ -55,6 +55,10 @@ import {
   type LastSignInInfo,
 } from "../../services/adminUsersApi";
 import { hasRolePermission } from "@pharmacy/contracts";
+import {
+  localizeFinancialDataGap,
+  normalizeUserErrorMessage,
+} from "../../lib/adminFormatting";
 
 // ─── Role types & helpers ──────────────────────────────────────────────────────
 // Canonical definition lives in @pharmacy/contracts/src/role.ts — re-exported
@@ -188,16 +192,153 @@ function buildPaginationItems(
   ];
 }
 
-// ─── AdminErrorBanner ─────────────────────────────────────────────────────────
+// ─── AdminErrorBanner & BdiValue & AdminFinancialDataGapsBanner ──────────────
 
-export function AdminErrorBanner({ message }: { message: string }) {
-  if (!message) return null;
+export function BdiValue({
+  children,
+  className,
+  mono,
+  style,
+}: {
+  children: ReactNode;
+  className?: string;
+  mono?: boolean;
+  style?: React.CSSProperties;
+}) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3.5">
-      <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-red-100">
-        <ExclamationCircleIcon className="h-3.5 w-3.5 text-red-500" />
+    <bdi
+      dir="ltr"
+      style={style}
+      className={cn("inline-block tabular-nums", mono && "font-mono", className)}
+    >
+      {children}
+    </bdi>
+  );
+}
+
+export function AdminErrorBanner({
+  message,
+  lang = "ar",
+}: {
+  message: unknown;
+  lang?: "ar" | "en";
+}) {
+  if (!message) return null;
+  const safeMessage =
+    typeof message === "string" && message.trim() && !message.includes("[object Object]")
+      ? message
+      : normalizeUserErrorMessage(message, lang).message;
+  if (!safeMessage) return null;
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50/90 px-4 py-3.5">
+      <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-100">
+        <ExclamationCircleIcon className="h-3.5 w-3.5 text-rose-600" />
       </div>
-      <p className="text-sm font-medium text-red-700">{message}</p>
+      <p className="text-sm font-medium text-rose-800">{safeMessage}</p>
+    </div>
+  );
+}
+
+export function AdminFinancialDataGapsBanner({
+  gaps,
+  lang,
+  onNavigate,
+}: {
+  gaps: Array<{ code: string; severity?: string; message?: string; count?: number }>;
+  lang: "ar" | "en";
+  onNavigate?: (path: string) => void;
+}) {
+  const navigate = useNavigate();
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+
+  if (!gaps || gaps.length === 0) return null;
+  const isAr = lang === "ar";
+  const localizedGaps = gaps.map((g) => localizeFinancialDataGap(g, lang));
+
+  const go = (path: string) => {
+    if (onNavigate) {
+      onNavigate(path);
+      return;
+    }
+    navigate(path);
+  };
+
+  return (
+    <div className="rounded-2xl border border-amber-200/90 bg-amber-50/70 p-4 md:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-white text-amber-700 shadow-xs">
+            <ExclamationTriangleIcon className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-sm font-black text-slate-900">
+              {isAr
+                ? "تنبيهات اكتمال البيانات المحاسبية"
+                : "Financial Data Completeness Notices"}
+            </p>
+            <p className="mt-0.5 text-xs font-medium text-slate-600">
+              {isAr
+                ? "يعرض النظام الأرقام الموثقة فقط؛ المؤشرات غير المكتملة تبقى «غير متاح» ولا تُستبدل بصفر تقديري."
+                : "Only verified figures are shown; incomplete metrics remain 'Not available' and are never replaced with a fabricated zero."}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowDiagnostics((v) => !v)}
+          className="rounded-lg border border-amber-200/80 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 transition hover:bg-amber-50"
+        >
+          {showDiagnostics
+            ? isAr
+              ? "إخفاء التفاصيل التشخيصية"
+              : "Hide technical details"
+            : isAr
+              ? "التفاصيل التشخيصية"
+              : "Technical diagnostics"}
+        </button>
+      </div>
+
+      <div className="mt-3.5 grid gap-2.5">
+        {localizedGaps.map((item) => (
+          <div
+            key={item.diagnosticCode}
+            className="flex flex-col justify-between gap-3 rounded-xl border border-amber-200/70 bg-white px-4 py-3 shadow-2xs sm:flex-row sm:items-center"
+          >
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-black",
+                    item.severity === "high"
+                      ? "border-rose-200 bg-rose-50 text-rose-700"
+                      : "border-amber-200 bg-amber-50 text-amber-800",
+                  )}
+                >
+                  {item.severityLabel}
+                </span>
+                <p className="text-sm font-bold text-slate-900">{item.title}</p>
+              </div>
+              <p className="text-xs leading-relaxed text-slate-600">{item.explanation}</p>
+              <p className="text-[11px] font-semibold text-amber-900/90">
+                {isAr ? "الأثر المالي: " : "Financial impact: "}
+                {item.impact}
+              </p>
+              {showDiagnostics && (
+                <p className="text-[11px] font-mono text-slate-400">
+                  <BdiValue>{item.diagnosticCode}</BdiValue>
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => go(item.actionPath)}
+              className="shrink-0 rounded-xl border border-teal-200 bg-teal-50/90 px-3.5 py-2 text-xs font-black text-teal-800 transition hover:bg-teal-100"
+            >
+              {item.actionLabel}
+            </button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -252,52 +393,39 @@ export function AdminMetricCard({
   return (
     <div
       className={cn(
-        "group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-200 hover:shadow-md hover:-translate-y-0.5",
+        "group relative overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-xs transition-all duration-150 hover:border-slate-300 hover:shadow-sm",
         className,
       )}
-      style={{ boxShadow: `0 1px 3px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.6)` }}
     >
-      {/* Top accent bar with gradient */}
-      <div
-        className={cn("absolute inset-x-0 top-0 h-[3px] rounded-t-2xl bg-gradient-to-r", t.gradient)}
-      />
-
-      {/* Ambient background glow from accent */}
-      <div
-        className="pointer-events-none absolute inset-0 rounded-2xl"
-        style={{ background: `radial-gradient(ellipse 80% 60% at 10% 0%, ${t.glowColor}, transparent)` }}
-      />
-
       <div className="relative p-5">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
             {label}
           </p>
           {Icon && (
             <span
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm transition-transform duration-300 group-hover:scale-110"
-              style={{ backgroundColor: t.iconBg, boxShadow: `0 4px 12px ${t.iconShadow}` }}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-slate-50"
             >
-              <Icon className="h-5 w-5" style={{ color: t.iconColor }} />
+              <Icon className="h-4.5 w-4.5" style={{ color: t.iconColor }} />
             </span>
           )}
         </div>
 
-        <p className="mt-3 text-3xl font-black tracking-tight" style={{ color: t.valueColor }}>
-          {value}
+        <p className="mt-2.5 text-2xl font-black tracking-tight text-slate-900 sm:text-[1.7rem]">
+          <BdiValue>{value}</BdiValue>
         </p>
 
         {note && (
-          <p className="mt-1 text-sm font-medium text-slate-400">{note}</p>
+          <p className="mt-1.5 text-xs font-medium leading-relaxed text-slate-500">{note}</p>
         )}
 
         {trend && (
           <div
-            className="mt-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold"
             style={{ backgroundColor: t.badgeBg, color: t.badgeText, borderColor: t.badgeBorder }}
           >
             <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: t.barColor }} />
-            {trend}
+            <span>{trend}</span>
           </div>
         )}
       </div>
